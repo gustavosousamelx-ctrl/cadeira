@@ -17,7 +17,7 @@ import { signup, login, logout, userFromSession, contextFor, shopsOf, publicShop
 import { NICHES, isNiche, words } from './domain/niches.ts';
 import { deliverSupportNotices, mailerFromEnv, type Mailer } from './lib/mail.ts';
 import { ICON_SVG } from './web/html.ts';
-import { availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber } from './domain/booking.ts';
+import { availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber, markReviewRequested, reviewText } from './domain/booking.ts';
 import { listServices, saveService, saveServicesBulk, setServiceActive, listPros, savePro, setProActive, saveHours, getHours, addTimeOff, removeTimeOff, upcomingTimeOff, savePage, setPublished } from './domain/catalog.ts';
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
@@ -329,6 +329,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const text = reminderText(ctx.shop, r, abs(c, `/b/${ctx.shop.slug}/reserva/${r.token}`));
     return c.redirect(`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(text)}`, 303);
   });
+  // depois do atendimento: pede a avaliação no Google pelo WhatsApp da equipe (o link vem de Página pública)
+  app.post(P('/reserva/:id/avaliacao'), async (c) => {
+    const ctx = await ctxOf(c);
+    const r = await markReviewRequested(db, ctx, c.req.param('id')!);
+    return c.redirect(`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(reviewText(ctx.shop, r.customer))}`, 303);
+  });
 
   /* serviços */
   app.get(P('/servicos'), async (c) => { const ctx = await ctxOf(c); must(ctx, 'catalog.manage'); return c.html(panel.servicesPage(ctx, await listServices(db, ctx.shop.id), takeFlash(c))); });
@@ -366,7 +372,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post(P('/horarios/bloqueios/:id/remover'), async (c) => { const ctx = await ctxOf(c); await removeTimeOff(db, ctx, c.req.param('id')!); return go(c, `/app/s/${ctx.shop.slug}/horarios#bloqueio`, { ok: 'unblocked' }); });
 
   /* página pública */
-  app.get(P('/pagina'), async (c) => { const ctx = await ctxOf(c); must(ctx, 'page.manage'); return c.html(panel.pageSettings(ctx, takeFlash(c), `${host(c)}/b/${ctx.shop.slug}`)); });
+  app.get(P('/pagina'), async (c) => { const ctx = await ctxOf(c); must(ctx, 'page.manage'); return c.html(panel.pageSettings(ctx, takeFlash(c), `${host(c)}/b/${ctx.shop.slug}`, abs(c, `/b/${ctx.shop.slug}`))); });
   app.post(P('/pagina'), async (c) => {
     const ctx = await ctxOf(c), f = await form(c);
     const [preset, accent] = String(f.theme || '').split(':');

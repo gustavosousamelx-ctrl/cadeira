@@ -351,6 +351,22 @@ export async function markReminded(db: Db, ctx: Ctx, bookingId: string) {
     return { ...b, token };
   });
 }
+/* ---------- pedido de avaliação no Google (depois do atendimento, pelo WhatsApp da equipe) ---------- */
+/** Atendido, ou ainda marcado mas com o horário já passado (a equipe nem sempre marca "atendido"). */
+export const reviewable = (b: { status: string; starts_at: any }) => b.status === 'completed' || (['pending', 'confirmed'].includes(b.status) && new Date(b.starts_at).getTime() <= clock.now().getTime());
+export const reviewText = (shop: Shop, customer: string) => `Oi, ${customer.split(' ')[0]}! Obrigado pela visita na ${shop.name}. Se puder, deixa sua avaliação aqui, ajuda muito: ${shop.review_url}`;
+export async function markReviewRequested(db: Db, ctx: Ctx, bookingId: string) {
+  if (!z.string().uuid().safeParse(bookingId).success) throw notFound();
+  must(ctx, 'agenda.own');
+  return db.tenant(ctx.shop.id, async (q) => {
+    const b = await q.one<any>('select b.id, b.professional_id, b.status, b.starts_at, coalesce(b.contact_name, c.name) customer, c.phone from bookings b join customers c on c.id = b.customer_id where b.id = $1', [bookingId]);
+    if (!b || (!can(ctx, 'agenda.all') && b.professional_id !== ctx.professionalId)) throw notFound('Agendamento não encontrado.');
+    if (!ctx.shop.review_url) throw invalid('Cadastre antes o link de avaliação em Página pública.');
+    if (!reviewable(b)) throw invalid('O pedido de avaliação fica disponível depois do horário.');
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id) values ($1,$2,'booking.review_requested','booking',$3)`, [ctx.shop.id, ctx.user.id, b.id]);
+    return { customer: b.customer as string, phone: b.phone as string };
+  });
+}
 /** wa.me exige o número com DDI; os telefones do sistema são guardados com DDD (10–11 dígitos). */
 export const waNumber = (phone: string) => (phone.length <= 11 ? '55' + phone : phone);
 

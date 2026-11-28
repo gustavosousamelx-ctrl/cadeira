@@ -180,6 +180,16 @@ const pageSchema = z.object({
   cancel_until_min: z.coerce.number().int().min(0).max(2880),
   slot_step_min: z.coerce.number().refine((n) => [10, 15, 20, 30].includes(n), 'Intervalo inválido.'),
 });
+/** Link de avaliação do Google (g.page/r/..., maps.app.goo.gl/..., search.google.com/local/writereview...): vazio ou https de um domínio do Google. */
+const REVIEW_HOSTS = ['google.com', 'g.page', 'goo.gl'];
+export function reviewUrl(v: unknown) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  let u: URL | null = null; try { u = new URL(s); } catch { /* inválido */ }
+  if (s.length > 300 || !u || u.protocol !== 'https:' || u.username || u.password || !REVIEW_HOSTS.some((d) => u!.hostname === d || u!.hostname.endsWith('.' + d)))
+    throw invalid('Link de avaliação inválido. Use o link do Google que começa com https://g.page/r/ ou https://maps.app.goo.gl/ (até 300 caracteres).');
+  return u.href;
+}
 export async function savePage(db: Db, ctx: Ctx, raw: any) {
   must(ctx, 'page.manage');
   const p = pageSchema.safeParse(raw); if (!p.success) throw invalid(first(p.error));
@@ -189,8 +199,10 @@ export async function savePage(db: Db, ctx: Ctx, raw: any) {
   const preset = PRESETS[v.preset as keyof typeof PRESETS];
   if (!preset || !(v.accent in preset.accents)) throw invalid('Tema inválido.');
   const policy = { slot_step_min: v.slot_step_min, min_notice_min: v.min_notice_min, max_days_ahead: v.max_days_ahead, cancel_until_min: v.cancel_until_min };
+  // o passo da aparência (Primeiros passos) não manda o campo: aí o link de avaliação fica como está
+  const review = raw.review_url === undefined ? null : reviewUrl(raw.review_url);
   await db.tenant(ctx.shop.id, async (q) => {
-    await q.exec('update shops set name=$2, description=$3, address=$4, phone=$5, instagram=$6, theme=$7, policy=$8 where id=$1', [ctx.shop.id, v.name, v.description, v.address, v.phone, ig, JSON.stringify({ preset: v.preset, accent: v.accent }), JSON.stringify(policy)]);
+    await q.exec('update shops set name=$2, description=$3, address=$4, phone=$5, instagram=$6, theme=$7, policy=$8, review_url=coalesce($9, review_url) where id=$1', [ctx.shop.id, v.name, v.description, v.address, v.phone, ig, JSON.stringify({ preset: v.preset, accent: v.accent }), JSON.stringify(policy), review]);
     await audit(q, ctx, 'page.updated', 'shop', ctx.shop.id);
   });
 }

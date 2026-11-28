@@ -27,7 +27,7 @@ export const PERMS = {
 } satisfies Record<string, Role[]>;
 export type Perm = keyof typeof PERMS;
 
-export interface Shop { id: string; slug: string; name: string; timezone: string; description: string; address: string; phone: string; instagram: string; theme: any; policy: Policy; published: boolean; is_demo: boolean; notify_email?: boolean; niche: Niche }
+export interface Shop { id: string; slug: string; name: string; timezone: string; description: string; address: string; phone: string; instagram: string; theme: any; policy: Policy; published: boolean; is_demo: boolean; notify_email?: boolean; niche: Niche; review_url?: string }
 export interface Policy { slot_step_min: number; min_notice_min: number; max_days_ahead: number; cancel_until_min: number }
 export interface User { id: string; email: string; name: string; is_platform_admin: boolean }
 export interface Ctx { user: User; shop: Shop; role: Role; professionalId: string | null; ent?: { ok: boolean; level: 'ok' | 'warn' | 'blocked'; message: string } }
@@ -35,7 +35,7 @@ export interface Ctx { user: User; shop: Shop; role: Role; professionalId: strin
 export const can = (ctx: Ctx, p: Perm) => (PERMS[p] as Role[]).includes(ctx.role);
 export function must(ctx: Ctx, p: Perm) { if (!can(ctx, p)) throw forbidden(); }
 
-const SHOP_COLS = 'id, slug, name, timezone, description, address, phone, instagram, theme, policy, published, is_demo, notify_email, niche';
+const SHOP_COLS = 'id, slug, name, timezone, description, address, phone, instagram, theme, policy, published, is_demo, notify_email, niche, review_url';
 
 /* ---------- cadastro: cria conta + estabelecimento já provisionado ---------- */
 export const signupSchema = z.object({

@@ -257,6 +257,7 @@ export function onboardingPage(ctx: Ctx, step: number, d: { done: boolean[]; hou
   } else body = h`<h2>Tudo pronto para receber agendamentos</h2>
     <p class="lead">Confira a página como o cliente vai ver. Quando publicar, mande o endereço para os clientes e coloque na bio do Instagram.</p>
     <div class="ob-url"><span class="sel">${d.url}</span><a class="btn sm" href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">Ver página ${ICON.ext}</a></div>
+    <p class="hint">Passo a passo para colocar o link no Instagram, no Google e no WhatsApp: <a href="${base}/pagina#divulgar">Divulgar seu link</a>.</p>
     ${ctx.shop.published ? h`<div class="flash ok">Sua página já está no ar.</div>${nav(4, h`<a class="btn primary" href="${base}">Ir para o painel ${ICON.right}</a>`)}`
       : h`<form method="post" action="${base}/pagina/publicar">${nextHidden(5)}${nav(4, h`<button class="btn primary">Publicar minha página</button>`)}</form>`}`;
   return layout(ctx, 'comecar', 'Primeiros passos', h`<div class="ob">${stepper}<section class="block ob-body">${body}</section>

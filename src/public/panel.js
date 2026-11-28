@@ -80,6 +80,18 @@
     week.after(btn);
   }
 
+  // copiar link (Página pública → Divulgar): sem JavaScript o campo continua selecionável
+  for (const btn of document.querySelectorAll('button[data-copy]')) {
+    const input = document.getElementById(btn.dataset.copy);
+    if (!input) continue;
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand('copy'); }
+      btn.textContent = 'Copiado';
+      setTimeout(() => { btn.textContent = 'Copiar link'; }, 2000);
+    });
+  }
+
   // tela Hoje: atualiza sozinha a cada 2 minutos (barbeiro deixa aberta no balcão), menos se alguém estiver digitando
   if (document.body.classList.contains('page-hoje')) {
     setInterval(() => {

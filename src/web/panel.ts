@@ -2,7 +2,7 @@ import { h, raw, doc, ICON, LOGO, Safe, flash } from './html.ts';
 import type { Ctx } from '../domain/accounts.ts';
 import { can, roleLabel, type Role } from '../domain/accounts.ts';
 import { NICHES, NICHE, words } from '../domain/niches.ts';
-import { STATUS_LABEL, TRANSITIONS } from '../domain/booking.ts';
+import { STATUS_LABEL, TRANSITIONS, reviewable } from '../domain/booking.ts';
 import { PRESETS, resolveTheme } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, addDays, toLocal, clock } from '../lib/core.ts';
 
@@ -235,6 +235,9 @@ export function bookingPage(ctx: Ctx, b: any, f: Flash) {
           ${upcoming ? h`<form method="post" action="${base}/lembretes/${b.id}" target="_blank" class="remind"><button class="btn wide">${ICON.chat} ${b.reminded_at ? 'Reenviar lembrete no WhatsApp' : 'Enviar lembrete no WhatsApp'}</button></form>
             <p class="hint">A mensagem leva o link para o cliente confirmar, remarcar ou cancelar.</p>`
             : h`<a class="btn wide" href="https://wa.me/${b.phone.length <= 11 ? '55' + b.phone : b.phone}" target="_blank" rel="noopener">${ICON.chat} Conversar no WhatsApp</a>`}
+          ${reviewable(b) ? ctx.shop.review_url ? h`<form method="post" action="${base}/reserva/${b.id}/avaliacao" target="_blank"><button class="btn wide">${ICON.chat} Pedir avaliação no WhatsApp</button></form>
+            <p class="hint">Abre o WhatsApp com um agradecimento e o link para avaliar no Google.</p>`
+            : can(ctx, 'page.manage') ? h`<p class="hint">Quer pedir avaliação no Google depois do atendimento? <a href="${base}/pagina">Cadastre o link em Página pública</a>.</p>` : '' : ''}
         </section>
       </aside>
     </div>`, f, h`<a class="btn" href="${base}/agenda?date=${L.date}">${ICON.left} Agenda do dia</a>`);
@@ -449,7 +452,7 @@ export function hoursPage(ctx: Ctx, d: { hours: any[]; off: any[]; pros: any[]; 
 }
 
 /* ---------- Página pública ---------- */
-export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
+export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = publicUrl) {
   const s = ctx.shop, t = resolveTheme(s.theme), pol = s.policy, w = words(s.niche);
   return layout(ctx, 'pagina', 'Página pública', h`
     <section class="block publish ${s.published ? 'live' : ''}">
@@ -461,6 +464,7 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
       <button class="btn sm">Salvar aviso</button>
       <p class="hint">Vai para o e-mail do proprietário e dos gerentes. Horários marcados no balcão não geram aviso.</p>
     </form>
+    ${spreadGuide(bookUrl, w)}
     ${nicheForm(`/app/s/${s.slug}/pagina/nicho`, s.niche)}
     <form method="post" action="/app/s/${s.slug}/pagina" class="form">
       <section class="block"><h2>Informações</h2>
@@ -470,6 +474,8 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
           <div class="field span2"><label for="pa">Endereço</label><input class="input" id="pa" name="address" value="${s.address}" maxlength="160"></div>
           <div class="field span2"><label for="pd">Descrição</label><textarea class="input" id="pd" name="description" maxlength="400" rows="3">${s.description}</textarea></div>
           <div class="field"><label for="pi">Instagram</label><input class="input" id="pi" name="instagram" value="${s.instagram}" placeholder="${w.ph.instagram}"></div>
+          <div class="field span2"><label for="pr">Link para avaliar no Google</label><input class="input" id="pr" name="review_url" value="${s.review_url ?? ''}" type="url" maxlength="300" placeholder="https://g.page/r/..." aria-describedby="pr-h">
+            <p class="hint" id="pr-h">No Perfil da Empresa no Google, toque em “Pedir avaliações” (ou “Compartilhar formulário de avaliação”) e copie o link (algo como g.page/r/...). Com ele, a reserva já atendida ganha o botão “Pedir avaliação no WhatsApp”.</p></div>
         </div></section>
       <section class="block"><h2>Aparência</h2>
         <p class="hint">As combinações são testadas para manter o texto legível em qualquer celular.</p>
@@ -486,6 +492,18 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
     </form>`, f);
 }
 
+/** Divulgar o link de agendamento: passos curtos, sem prometer integração (os menus do Instagram e do Google mudam). */
+function spreadGuide(url: string, w: ReturnType<typeof words>) {
+  return h`<section class="block spread" id="divulgar"><h2>Divulgar seu link</h2>
+    <p class="hint">É por este endereço que os clientes marcam sozinhos. Quanto mais lugares ele estiver, menos horário fica no telefone.</p>
+    <div class="ob-url"><label class="sr" for="bl">Link de agendamento</label><input class="input sel" id="bl" value="${url}" readonly><button type="button" class="btn sm" data-copy="bl" hidden>Copiar link</button></div>
+    <ol class="spread-steps">
+      <li><b>Instagram:</b> Editar perfil → Links → Adicionar link externo, e cole o link. Em perfil comercial, se aparecer a opção de botão de ação (como “Reservar”), escolha a opção de link próprio e cole o mesmo endereço.</li>
+      <li><b>Google (Perfil da Empresa / Google Maps):</b> pesquise o nome ${w.da} no Google ou no Maps, com a conta que administra o perfil, e toque em Editar perfil. Procure “Links de agendamento” (pode aparecer como “Agendamentos”) e cole o link. Os nomes dos menus podem variar.</li>
+      <li><b>WhatsApp Business:</b> em Configurações → Ferramentas comerciais → Perfil comercial, cole o link no campo de site. Na mensagem de saudação automática, inclua algo como “Para marcar seu horário: ${url}”.</li>
+      <li><b>Balcão e cartão:</b> imprima o endereço em um cartaz no balcão, no espelho ou no cartão de visita.</li>
+    </ol></section>`;
+}
 /** "Com 40%, um corte de R$ 45,00 dá R$ 18,00 para ele e R$ 27,00 para a barbearia." (exemplo do nicho) */
 export function commissionExample(w: ReturnType<typeof words>) {
   const [what, cents] = w.example, mine = Math.round(cents * 0.4);
