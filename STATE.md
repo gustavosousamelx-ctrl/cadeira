@@ -22,7 +22,7 @@
 
 ## Próximas ações
 1. ~~Deploy~~ feito em 28/11 16:27 (16db17a): nichos, rosa e Pix no ar e testados no site.
-2. Conferir se o dono tem acesso ao /admin (script `npm run make-admin`).
+2. ~~Acesso ao /admin~~ ok (28/11).
 3. Criar o plano Solo (R$ 29,90–39,90) em /admin/planos, se o dono aprovar.
 4. Dono: visitar barbearias e salões de Groaíras e Sobral, configurar na hora e oferecer preço de fundador.
 5. Depois de 5 pagantes: clube de assinatura v1 (sem gateway) e depois sinal por Pix.
