@@ -37,7 +37,7 @@ const shot = (o: { src: string; w: number; h: number; alt: string; mob?: { src: 
   ${o.mob ? h`<source media="(max-width: 700px)" srcset="/static/img/${o.mob.src}?v=${ASSET_V}" width="${o.mob.w}" height="${o.mob.h}">` : ''}
   <img src="/static/img/${o.src}?v=${ASSET_V}" alt="${o.alt}" width="${o.w}" height="${o.h}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
 
-const launchNotice = h`<p class="launch-note">Você já pode testar o Cadeira. A contratação paga abre após a fase de lançamento.</p>`;
+const launchNotice = h`<p class="launch-note">Teste grátis primeiro. Para assinar, é só chamar no WhatsApp e pagar por Pix.</p>`;
 export function home(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
   const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity); const hasFrom = Number.isFinite(fromPrice);
   const priced = o.plans.some((p) => p.price_cents > 0);
@@ -236,7 +236,7 @@ export function plansPage(plans: any[], user: boolean, billingOpen = true) {
     <section class="wrap price-grid">${priceCards(plans)}</section>
     <section class="wrap faq"><h2>Perguntas frequentes</h2>
       <details><summary>Preciso de cartão para testar?</summary><p>Não. Você cria a conta, configura e testa. A cobrança só começa quando você escolhe assinar.</p></details>
-      <details><summary>Como pago?</summary><p>Na fase de lançamento a assinatura online ainda está fechada: você usa o teste grátis e, se quiser continuar quando ele acabar, fala com a gente que liberamos mais tempo. Quando abrir, o pagamento será feito pela tela Assinatura do painel, por um intermediador de pagamentos (Pix, boleto ou cartão); nós não guardamos dados de cartão. Nada é cobrado sem você escolher um plano.</p></details>
+      <details><summary>Como pago?</summary><p>Por enquanto, por Pix: você testa grátis e, quando quiser assinar, chama a gente no WhatsApp (botão no painel, em Assinatura), paga o plano por Pix e liberamos o mês. Nada é cobrado sem você escolher um plano, e nós nunca pedimos dados de cartão.</p></details>
       <details><summary>Posso trocar de plano?</summary><p>Sim. Para um plano maior vale na hora; para um menor, a partir da próxima mensalidade.</p></details>
       <details><summary>E se eu cancelar?</summary><p>O acesso continua até o fim do período pago. Seus dados ficam guardados caso queira voltar.</p></details>
       <details><summary>O que acontece se a mensalidade atrasar?</summary><p>Você recebe aviso no painel e tem alguns dias de tolerância. Depois disso a página de agendamento sai do ar até o pagamento.</p></details>

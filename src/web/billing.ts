@@ -48,7 +48,7 @@ export function billingPage(ctx: Ctx, d: { sub: any; plans: any[]; payments: any
       ${s.pending_plan_id ? h`<p class="sub-msg">Troca para ${s.pending_plan_name} agendada para ${day(s.current_period_end)}.</p>` : ''}
     </section>
     ${open?.checkout_url ? h`<section class="block pay-open"><div><b>${open.kind === 'first' ? 'Contratação' : 'Mensalidade'} em aberto: ${brl(open.amount_cents)}</b><small>${payChip(open.status)} · vencimento ${day(open.due_at)}</small></div><a class="btn primary" href="${open.checkout_url}">Pagar agora</a></section>` : ''}
-    ${!d.provider && !live ? h`<section class="block launch"><b>Estamos em fase de lançamento.</b> A assinatura online ainda não está aberta: por enquanto você usa no período de teste${st === 'trialing' ? ` (até ${day(s.trial_ends_at)})` : ''}. Se precisar de mais tempo, fale com a gente que liberamos.${contactButtons()}</section>` : ''}
+    ${!d.provider && !live ? h`<section class="block launch"><b>Estamos em fase de lançamento.</b> A assinatura online ainda não está aberta: por enquanto você usa no período de teste${st === 'trialing' ? ` (até ${day(s.trial_ends_at)})` : ''}. Para assinar já, fale com a gente no WhatsApp: você paga o plano por Pix e liberamos o mês na hora.${contactButtons(ctx.shop.name, ctx.shop.slug)}</section>` : ''}
     <h2 class="sub">Planos</h2>
     <div class="plans">${d.plans.map(planCard)}</div>
     <p class="hint">Mudar para um plano maior vale na hora e a próxima mensalidade já vem com o novo valor. Mudar para um menor vale a partir da renovação. Sem multa e sem fidelidade.</p>
@@ -66,11 +66,12 @@ export function blockedPage(ctx: Ctx, billingOn = true) {
   return layout(ctx, '', 'Acesso suspenso', h`<section class="block blocked"><p>${billingOn ? ctx.ent?.message : 'O período de teste terminou.'}</p>
     ${!owner ? h`<p class="muted">Fale com o proprietário ${words(ctx.shop.niche).da} para regularizar.</p>`
       : billingOn ? h`<a class="btn primary" href="/app/s/${ctx.shop.slug}/assinatura">${ICON.card} Ver planos e pagar</a>`
-      : h`<p>Quer continuar usando? Fale com a gente que liberamos mais tempo para ${words(ctx.shop.niche).sua}.</p>${contactButtons()}`}
+      : h`<p>Quer continuar usando? Fale com a gente no WhatsApp: você paga o plano por Pix e liberamos ${words(ctx.shop.niche).sua} na hora.</p>${contactButtons(ctx.shop.name, ctx.shop.slug)}`}
     <p class="hint">Seus dados estão guardados. Nada foi apagado.</p></section>`);
 }
 /** WhatsApp do suporte (quando configurado) e formulário de contato. */
-export function contactButtons() {
+export function contactButtons(shopName?: string, slug?: string) {
   const wa = PLATFORM.supportPhone ? PLATFORM.supportPhone.replace(/\D/g, '') : '';
-  return h`<div class="row-btns">${wa ? h`<a class="btn primary" href="https://wa.me/${wa.length <= 11 ? '55' + wa : wa}" target="_blank" rel="noopener">${ICON.chat} Falar no WhatsApp</a>` : ''}<a class="btn ${wa ? '' : 'primary'}" href="/contato">Mandar mensagem</a></div>`;
+  const text = shopName ? `?text=${encodeURIComponent(`Olá! Quero assinar o ${PLATFORM.name} para ${shopName} (${slug}). Como faço o Pix?`)}` : '';
+  return h`<div class="row-btns">${wa ? h`<a class="btn primary" href="https://wa.me/${wa.length <= 11 ? '55' + wa : wa}${text}" target="_blank" rel="noopener">${ICON.chat} Falar no WhatsApp</a>` : ''}<a class="btn ${wa ? '' : 'primary'}" href="/contato">Mandar mensagem</a></div>`;
 }
