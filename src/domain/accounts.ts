@@ -81,7 +81,7 @@ export async function signup(db: Db, raw: unknown, planId?: string) {
 /** Provisiona um estabelecimento novo: dono, profissional, horários, serviços iniciais e teste do plano. */
 export async function provisionShop(q: Q, o: { name: string; slug: string; ownerId: string; ownerName: string; isDemo?: boolean; planId?: string; niche?: Niche }) {
   const plan = await q.one(`select id, trial_days from plans where active or $2::boolean
-    order by (id = $1) desc, sort, id limit 1`, [o.planId || 'profissional', !!o.isDemo]);
+    order by (id = $1) desc, (coalesce(max_professionals, 0) = 1), sort, id limit 1`, [o.planId || 'profissional', !!o.isDemo]);
   if (!plan) throw new AppError(503, 'signup_paused', 'Os cadastros estão temporariamente pausados.');
   const niche = NICHE[o.niche ?? 'barbearia'];
   // cada nicho começa com um visual que combina (o dono troca depois na Página pública)

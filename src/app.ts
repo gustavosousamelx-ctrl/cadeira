@@ -109,7 +109,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   /* ---------- site da plataforma ---------- */
   app.get('/', async (c) => {
     const plans = await activePlans(db);
-    const defaultPlan = plans.find(plan => plan.id === 'profissional') ?? plans[0];
+    const defaultPlan = plans.find(plan => plan.id === 'profissional') ?? plans.find(plan => plan.max_professionals !== 1) ?? plans[0];
     return c.html(site.home({ billingOpen: !!prov, trialDays: defaultPlan?.trial_days ?? 0, user: !!c.get('user'), plans }));
   });
   app.get('/entrar', (c) => c.get('user') ? c.redirect('/app') : c.html(site.loginPage({ ok: c.req.query('senha') === '1' ? 'Senha alterada. Entre com a senha nova.' : undefined })));
@@ -740,7 +740,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   /* ---------- páginas de cada nicho no site (a home continua focada em barbearia) ---------- */
   for (const n of NICHES) if (n !== 'barbearia') app.get(`/${n}`, async (c) => {
     const plans = await activePlans(db);
-    const trialDays = (plans.find((p) => p.id === 'profissional') ?? plans[0])?.trial_days ?? 0;
+    const trialDays = (plans.find((p) => p.id === 'profissional') ?? plans.find((p) => p.max_professionals !== 1) ?? plans[0])?.trial_days ?? 0;
     return c.html(site.nichePage(n, { trialDays, user: !!c.get('user'), plans, billingOpen: !!prov }));
   });
 

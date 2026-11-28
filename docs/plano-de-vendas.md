@@ -59,3 +59,22 @@ Antes disso: receber a assinatura do Cadeira por Pix recorrente ou link, para n�
 > Oi, [nome]! Você atende muito barbeiro e salão da região. Tenho um sistema de agendamento e quero te oferecer 20% de comissão todo mês por cada cliente que você indicar. Seu cliente ganha 14 dias grátis. Podemos conversar 10 minutos?
 
 Fontes: negocios.trinks.com/planos, appbarber.com.br, biz.booksy.com/pt-br/precos, Reclame Aqui, App Store, Diário do Nordeste (02/01/2026), Agência Sebrae (2026), blog da Cielo.
+
+## Booksy (pesquisa de 28/11/2026)
+
+- **Preço:** R$ 99,99/mês + impostos, mais R$ 20 por agenda extra. Com 6 profissionais dá cerca de R$ 200. Teste de 7 dias. (biz.booksy.com/pt-br/precos)
+- **Comissão por cliente novo (Boost):** isenta no Brasil hoje. Lá fora é de 30% a 40% da primeira visita e é a maior fonte de raiva no Trustpilot.
+- **Por que usam:** vitrine com "4 milhões de usuários" (número da própria empresa), botão no Instagram e no Google, lembrete automático, avaliações e fotos.
+- **Reclamações:** cobrança e cancelamento. Um barbeiro sozinho reclamou de pagar igual a barbearias com equipe.
+- **Argumentos honestos:**
+  - Para quem trabalha sozinho, o Cadeira custa menos de 1/3 (R$ 29,90 contra R$ 99,99).
+  - O preço não sobe a cada profissional.
+  - O teste é de 14 dias, e não de 7.
+  - O cliente não instala app.
+  - Nunca vamos cobrar comissão sobre o seu cliente. Mas diga a verdade: no Brasil a Booksy hoje também não cobra.
+- **Próximas melhorias baratas:**
+  1. Guia para pôr o link no Instagram e no Google.
+  2. Pedir avaliação no Google pelo WhatsApp depois do atendimento.
+  3. Sinal por Pix manual.
+  4. Fotos de trabalhos na página.
+- **Não copiar:** comissão sobre cliente, vitrine própria e cobrança automática em cartão ou SMS pago.

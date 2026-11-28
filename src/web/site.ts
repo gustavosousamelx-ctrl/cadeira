@@ -226,7 +226,7 @@ function priceCards(plans: any[]) {
       <h2>${p.name}</h2>
       <p class="pc-price">${p.price_cents > 0 ? h`${brl(p.price_cents)}<small>/mês</small>` : h`<span class="muted">Preço em definição</span>`}</p>
       <p class="pc-trial">${p.trial_days} dias de teste</p>
-      <ul><li>${p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados'}</li>${(p.features as string[]).map((f) => h`<li>${FEATURE[f] ?? f}${SOON.has(f) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
+      <ul><li>${p.max_professionals === 1 ? "1 profissional (só você)" : p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados'}</li>${(p.features as string[]).map((f) => h`<li>${FEATURE[f] ?? f}${SOON.has(f) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
       <a class="btn ${i === 1 ? 'primary' : ''} wide" href="/criar-conta?plano=${p.id}">Testar grátis</a></article>`);
 }
 export function plansPage(plans: any[], user: boolean, billingOpen = true) {
