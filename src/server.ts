@@ -67,6 +67,14 @@ const mailer = mailerFromEnv();
 const retrySupport = () => deliverSupportNotices(db, mailer).catch(() => console.error('Falha ao processar avisos de suporte.'));
 setInterval(retrySupport, 60_000).unref();
 void retrySupport();
+
+// Plano grátis do Render desliga o servidor após 15 min sem visitas (a primeira visita depois espera ~50 s).
+// O próprio servidor visita o endereço público a cada 10 min para não dormir. KEEP_AWAKE=0 desliga.
+const publicUrl = process.env.RENDER_EXTERNAL_URL;
+if (publicUrl && process.env.KEEP_AWAKE !== '0') {
+  setInterval(() => { fetch(publicUrl + '/saude', { signal: AbortSignal.timeout(30_000) }).catch(() => {}); }, 10 * 60_000).unref();
+  console.log('Mantendo o servidor acordado: visita ' + publicUrl + '/saude a cada 10 min');
+}
 console.log(mailer.id === 'resend' ? 'E-mail: Resend' : 'E-mail: sem provedor (configure RESEND_API_KEY e MAIL_FROM para enviar recuperação de senha)');
 if (process.env.NODE_ENV === 'production' && !process.env.PUBLIC_HOST && !process.env.RENDER_EXTERNAL_HOSTNAME) console.warn('Atenção: defina PUBLIC_HOST (ex.: cadeira.app). Sem ele, os links por e-mail não são enviados.');
 const app = createApp(db, {
