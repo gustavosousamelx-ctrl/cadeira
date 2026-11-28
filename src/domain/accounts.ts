@@ -84,7 +84,9 @@ export async function provisionShop(q: Q, o: { name: string; slug: string; owner
     order by (id = $1) desc, sort, id limit 1`, [o.planId || 'profissional', !!o.isDemo]);
   if (!plan) throw new AppError(503, 'signup_paused', 'Os cadastros estão temporariamente pausados.');
   const niche = NICHE[o.niche ?? 'barbearia'];
-  const shop = await q.one<Shop>(`insert into shops (slug, name, is_demo, niche) values ($1,$2,$3,$4) returning ${SHOP_COLS}`, [o.slug, o.name, !!o.isDemo, niche.id]);
+  // cada nicho começa com um visual que combina (o dono troca depois na Página pública)
+  const look: Record<string, object> = { salao: { preset: 'beleza', accent: 'rosa' }, unhas: { preset: 'beleza', accent: 'rosa' }, estetica: { preset: 'beleza', accent: 'lilas' }, tatuagem: { preset: 'noturno', accent: 'areia' }, pet: { preset: 'limpo', accent: 'azul' } };
+  const shop = await q.one<Shop>(`insert into shops (slug, name, is_demo, niche, theme) values ($1,$2,$3,$4,$5) returning ${SHOP_COLS}`, [o.slug, o.name, !!o.isDemo, niche.id, JSON.stringify(look[niche.id] ?? { preset: 'oficio' })]);
   const sid = shop!.id;
   const pro = await q.one('insert into professionals (shop_id, name, title, sort) values ($1,$2,$3,0) returning id', [sid, o.ownerName, 'Proprietário']);
   await q.exec(`insert into memberships (shop_id, user_id, role, professional_id) values ($1,$2,'owner',$3)`, [sid, o.ownerId, pro!.id]);

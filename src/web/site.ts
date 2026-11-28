@@ -358,7 +358,7 @@ export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number
   const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity);
   const client = n === 'pet' ? 'O tutor' : 'O cliente';
   return shell(`${PLATFORM.name} · ${L.kicker.toLowerCase()}`, h`
-  <main class="niche-page">
+  <main class="niche-page n-${n}">
     <section class="hero"><div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="kicker">${L.kicker}</p>

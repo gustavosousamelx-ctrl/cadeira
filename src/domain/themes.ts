@@ -25,6 +25,13 @@ export const PRESETS = {
     body: '"Inter", system-ui, sans-serif', fonts: GF + 'DM+Serif+Display&family=Inter:wght@400;500;600;700',
     accents: { garrafa: { label: 'Verde-garrafa', color: '#1F4D3A' }, bordo: { label: 'Bordô', color: '#7A2232' }, azul: { label: 'Azul', color: '#22406B' }, tabaco: { label: 'Tabaco', color: '#6B4423' } },
   },
+  beleza: {
+    label: 'Beleza', note: 'Claro e delicado, com tons rosados. Para salão, unhas e estética.',
+    bg: '#FBF4F4', surface: '#FFFFFF', ink: '#2A1B20', muted: '#6E5A60', line: '#EEDFE1',
+    display: '"Playfair Display", Georgia, serif', displayWeight: 600, displayCase: 'none',
+    body: '"Inter", system-ui, sans-serif', fonts: GF + 'Playfair+Display:wght@600&family=Inter:wght@400;500;600;700',
+    accents: { rosa: { label: 'Rosa', color: '#B4235F' }, rose: { label: 'Rosé', color: '#9C3D5C' }, lilas: { label: 'Lilás', color: '#6B3FA0' }, nude: { label: 'Nude', color: '#8A5A44' } },
+  },
   noturno: {
     label: 'Noturno', note: 'Escuro, para casas com clima de bar.',
     bg: '#131416', surface: '#1C1E21', ink: '#F1EFEA', muted: '#A4A7AD', line: '#2F3236',
