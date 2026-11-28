@@ -29,6 +29,7 @@ import { providerFromEnv } from './billing/providers.ts';
 import { entitlement, loadSub, startCheckout, changePlan, cancelSubscription, resumeSubscription, handleWebhook, reconcile, paymentsOf, activePlans, type Entitlement } from './billing/billing.ts';
 import * as admin from './domain/admin.ts';
 import * as ops from './web/ops.ts';
+import { saveImage, removeImage, imageVersions, loadImage, kindFromPath } from './domain/images.ts';
 import { checkoutData, createSale, voidSale, cashDay, closeCash, monthReport, planHas } from './domain/sales.ts';
 import { listCustomers, customerDetail, saveCustomer, exportCustomer, anonymizeCustomer } from './domain/customers.ts';
 
@@ -43,7 +44,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // HTML e CSS comprimidos (gzip/br): páginas carregam mais rápido no 4G
   app.use('*', compress());
   // corpo de requisição limitado: nenhum formulário do sistema chega perto de 64 KB
-  app.use('*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.text('Requisição grande demais.', 413) }));
+  // exceção: o envio do logo e da capa (até 600 KB a foto, mais a moldura do multipart)
+  const smallBody = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.text('Requisição grande demais.', 413) });
+  const imageBody = bodyLimit({ maxSize: 700 * 1024, onError: (c) => c.text('Foto grande demais. Diminua a foto e tente de novo.', 413) });
+  app.use('*', (c, next) => (c.req.method === 'POST' && /^\/app\/s\/[^/]+\/pagina\/imagem$/.test(c.req.path) ? imageBody : smallBody)(c, next));
   if (opts.staticRoot) app.use('/static/*', serveStatic({ root: opts.staticRoot, rewriteRequestPath: (p) => p.replace(/^\/static/, ''), onFound: (_p, c) => {
     // CSS e JS levam ?v= (muda a cada publicação): podem ficar em cache por um ano. Imagens, um dia.
     c.header('Cache-Control', c.req.query('v') ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg)$/.test(c.req.path) ? 'public, max-age=86400' : 'public, max-age=300');
@@ -372,7 +376,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post(P('/horarios/bloqueios/:id/remover'), async (c) => { const ctx = await ctxOf(c); await removeTimeOff(db, ctx, c.req.param('id')!); return go(c, `/app/s/${ctx.shop.slug}/horarios#bloqueio`, { ok: 'unblocked' }); });
 
   /* página pública */
-  app.get(P('/pagina'), async (c) => { const ctx = await ctxOf(c); must(ctx, 'page.manage'); return c.html(panel.pageSettings(ctx, takeFlash(c), `${host(c)}/b/${ctx.shop.slug}`, abs(c, `/b/${ctx.shop.slug}`))); });
+  app.get(P('/pagina'), async (c) => { const ctx = await ctxOf(c); must(ctx, 'page.manage'); return c.html(panel.pageSettings(ctx, takeFlash(c), `${host(c)}/b/${ctx.shop.slug}`, abs(c, `/b/${ctx.shop.slug}`), await imageVersions(db, ctx.shop.id))); });
   app.post(P('/pagina'), async (c) => {
     const ctx = await ctxOf(c), f = await form(c);
     const [preset, accent] = String(f.theme || '').split(':');
@@ -391,6 +395,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   // tipo de negócio: muda só o vocabulário; os serviços cadastrados ficam como estão
   app.post(P('/pagina/nicho'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await setNiche(db, ctx, f.niche); return go(c, nx(ctx, f, `/app/s/${ctx.shop.slug}/pagina`), { ok: 'saved' }); });
+  // logo e capa: multipart (o mesmo filtro de origem de todo POST vale aqui); o tipo é conferido pelos bytes
+  app.post(P('/pagina/imagem'), async (c) => {
+    const ctx = await ctxOf(c); must(ctx, 'page.manage');
+    const b = await c.req.parseBody();
+    await saveImage(db, ctx, b.kind, b.file);
+    return go(c, `/app/s/${ctx.shop.slug}/pagina#imagens`, { ok: 'saved' });
+  });
+  app.post(P('/pagina/imagem/remover'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await removeImage(db, ctx, f.kind); return go(c, `/app/s/${ctx.shop.slug}/pagina#imagens`, { ok: 'saved' }); });
   app.post(P('/pagina/despublicar'), async (c) => { const ctx = await ctxOf(c); await setPublished(db, ctx, false); return go(c, `/app/s/${ctx.shop.slug}/pagina`, { ok: 'unpublished' }); });
 
   /* ---------- página pública de cada estabelecimento ---------- */
@@ -408,7 +420,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       await q.all('select professional_id, weekday, start_min, end_min from working_hours order by weekday, start_min'),
     ]);
     const ent = entitlement(await loadSub(db, shop.id), shop.is_demo);
-    return { shop, services, pros, hours, ent } as shopView.ShopData & { ent: Entitlement };
+    const images = await imageVersions(db, shop.id);
+    return { shop, services, pros, hours, ent, images } as shopView.ShopData & { ent: Entitlement };
   }
   function calendarWindow(shop: shopView.ShopData['shop'], focus?: string) {
     const today = toLocal(clock.now(), shop.timezone).date;
@@ -449,6 +462,27 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   }
   const readSel = (c: C): shopView.Sel & { pro?: boolean } => ({ s: c.req.queries('s') ?? [], p: c.req.query('p') || undefined, d: c.req.query('d') || undefined, t: c.req.query('t') || undefined, pro: c.req.query('pro') === '1' });
 
+  // logo e capa da página: só de estabelecimento publicado (ou da demonstração), como a própria página.
+  // Antes de publicar, a equipe ainda vê (para a pré-visualização), mas sem cache compartilhado.
+  app.get('/b/:slug/img/:kind', async (c) => {
+    const kind = kindFromPath(c.req.param('kind'));
+    const shop = kind && await publicShop(db, c.req.param('slug'));
+    if (!kind || !shop) throw notFound('Imagem não encontrada.');
+    const open = shop.published || shop.is_demo;
+    if (!open) {
+      const u = c.get('user');
+      const member = u && (await db.system((q) => q.one('select 1 from memberships where shop_id = $1 and user_id = $2', [shop.id, u.id])));
+      if (!member) throw notFound('Imagem não encontrada.');
+    }
+    const img = await loadImage(db, shop.id, kind);
+    if (!img) throw notFound('Imagem não encontrada.');
+    // com ?v= igual à versão atual o endereço muda a cada troca de foto: pode ficar em cache por um ano
+    const fresh = c.req.query('v') === String(img.v);
+    return c.body(img.bytes as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': img.mime, 'Content-Length': String(img.bytes.length), 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline',
+      'Cache-Control': !open ? 'private, no-store' : fresh ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+    });
+  });
   app.get('/b/:slug', async (c) => {
     rateLimit(`view:${ip(c)}`, 240, 60_000); // página pública calcula agenda: limita abuso
     const d = await loadShop(c);
@@ -570,7 +604,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   async function shopDataAny(shop: any): Promise<shopView.ShopData> {
     const [services, pros, hours] = await db.tenant(shop.id, async (q) => [[], [], await q.all('select professional_id, weekday, start_min, end_min from working_hours order by weekday, start_min')]);
-    return { shop, services, pros, hours };
+    return { shop, services, pros, hours, images: await imageVersions(db, shop.id) };
   }
 
   /* ---------- caixa ---------- */

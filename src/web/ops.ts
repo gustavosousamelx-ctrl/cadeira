@@ -253,6 +253,7 @@ export function onboardingPage(ctx: Ctx, step: number, d: { done: boolean[]; hou
         <div class="field span2"><label for="pd">Uma frase sobre a casa</label><input class="input" id="pd" name="description" value="${s.description}" maxlength="400" placeholder="Ex.: ${w.ph.desc}"></div></div>
       <div class="presets">${Object.entries(PRESETS).map(([id, p]) => h`<fieldset class="preset ${tt.id === id ? 'on' : ''}"><legend><b>${p.label}</b><small>${p.note}</small></legend>
         <div class="swatches">${Object.entries(p.accents).map(([aid, a]) => h`<label class="sw" title="${a.label}"><input type="radio" name="theme" value="${id}:${aid}" ${tt.id === id && tt.accent === a.color ? 'checked' : ''} required><span style="background:${p.bg};border-color:${p.line}"><i style="background:${a.color}"></i><em style="color:${p.ink}">Aa</em></span><small>${a.label}</small></label>`)}</div></fieldset>`)}</div>
+      <p class="hint">Tem logo ou uma foto da fachada? Envie em <a href="${base}/pagina#imagens">Página pública → Logo e foto de capa</a>. Sem elas, a página usa a cor escolhida e as iniciais do nome.</p>
       ${nav(3, h`<button class="btn primary">Salvar e continuar ${ICON.right}</button>`)}</form>`;
   } else body = h`<h2>Tudo pronto para receber agendamentos</h2>
     <p class="lead">Confira a página como o cliente vai ver. Quando publicar, mande o endereço para os clientes e coloque na bio do Instagram.</p>

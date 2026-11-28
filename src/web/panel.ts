@@ -452,7 +452,29 @@ export function hoursPage(ctx: Ctx, d: { hours: any[]; off: any[]; pros: any[]; 
 }
 
 /* ---------- Página pública ---------- */
-export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = publicUrl) {
+/** Logo e foto de capa: cada uma em seu formulário multipart (fora do formulário principal, que não aceita arquivo). */
+export function imagesBlock(slug: string, imgs: Partial<Record<'logo' | 'cover', number>>) {
+  const item = (kind: 'logo' | 'cover', label: string, hint: string, path: string, max: number) => {
+    const v = imgs[kind];
+    return h`<div class="img-up img-${kind}">
+      <div class="img-prev">${v ? h`<img src="/b/${slug}/img/${path}?v=${v}" alt="${label} atual">` : h`<span>Sem ${kind === 'logo' ? 'logo' : 'foto'}</span>`}</div>
+      <div class="img-ctl">
+        <form method="post" action="/app/s/${slug}/pagina/imagem" enctype="multipart/form-data" class="img-form">
+          <input type="hidden" name="kind" value="${kind}">
+          <div class="field"><label for="im-${kind}">${label}</label><input class="input" id="im-${kind}" type="file" name="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="im-${kind}-h"></div>
+          <p class="hint" id="im-${kind}-h">${hint} JPG, PNG ou WebP, até ${max} KB.</p>
+          <div class="row-btns"><button class="btn sm">${v ? 'Trocar' : 'Enviar'} ${kind === 'logo' ? 'logo' : 'foto'}</button></div>
+        </form>
+        ${v ? h`<form method="post" action="/app/s/${slug}/pagina/imagem/remover"><input type="hidden" name="kind" value="${kind}"><button class="btn sm ghost">Remover</button></form>` : ''}
+      </div></div>`;
+  };
+  return h`<section class="block" id="imagens"><h2>Logo e foto de capa</h2>
+    <p class="hint">Aparecem no topo da página de agendamento. Sem elas, a página usa a cor do tema e as iniciais do nome.</p>
+    ${item('logo', 'Logo', 'Quadrado, como a foto de perfil do Instagram.', 'logo', 200)}
+    ${item('cover', 'Foto de capa', 'Larga e horizontal: a fachada, o salão por dentro ou a bancada.', 'capa', 600)}
+  </section>`;
+}
+export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = publicUrl, imgs: Partial<Record<'logo' | 'cover', number>> = {}) {
   const s = ctx.shop, t = resolveTheme(s.theme), pol = s.policy, w = words(s.niche);
   return layout(ctx, 'pagina', 'Página pública', h`
     <section class="block publish ${s.published ? 'live' : ''}">
@@ -466,6 +488,7 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = pu
     </form>
     ${spreadGuide(bookUrl, w)}
     ${nicheForm(`/app/s/${s.slug}/pagina/nicho`, s.niche)}
+    ${imagesBlock(s.slug, imgs)}
     <form method="post" action="/app/s/${s.slug}/pagina" class="form">
       <section class="block"><h2>Informações</h2>
         <div class="grid2">

@@ -7,9 +7,12 @@ import { words } from '../domain/niches.ts';
 
 const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DOWL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-const initials = (n: string) => n.replace(/&/g, ' ').split(/\s+/).filter((w) => w.length > 1 || /[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const initials = (n: string) => n.normalize('NFD').replace(/\p{M}/gu, '').replace(/&/g, ' ').split(/\s+/).filter((w) => w.length > 1 || /[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-export interface ShopData { shop: Shop; services: any[]; pros: any[]; hours: any[] }
+/** images: versão (epoch do updated_at) do logo e da capa enviados; ausente = sem imagem. */
+export interface ShopData { shop: Shop; services: any[]; pros: any[]; hours: any[]; images?: { logo?: number; cover?: number } }
+const waLink = (phone: string) => `https://wa.me/${phone.length <= 11 ? '55' + phone : phone}`;
+const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
 /** Prévia ao compartilhar o link (WhatsApp, Instagram) e dados estruturados para o Google (tipo schema.org do nicho: HairSalon, NailSalon...). */
 function meta(d: ShopData, url: string) {
@@ -44,22 +47,36 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
       status = h`<span class="closed">Fechado</span>${nx}`;
     }
   }
+  const img = d.images ?? {};
+  const phone = s.phone ? fmtPhone(s.phone.replace(/^55(?=\d{10,11}$)/, '')) : '';
+  // seções da lateral só entram quando têm conteúdo (nada de título sozinho)
+  const info: Safe[] = [];
+  if (shopH.length) info.push(h`<section class="si-hours"><h2>Horários</h2><dl class="hours">${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const iv = shopH.filter((x) => x.weekday === wd), on = wd === nowL.weekday ? 'today' : ''; return h`<dt class="${on}">${DOWL[wd]}${on ? h`<span class="sr"> (hoje)</span>` : ''}</dt><dd class="${on} ${iv.length ? '' : 'off'}">${iv.length ? iv.map((x) => `${hhmm(x.start_min)}–${hhmm(x.end_min)}`).join(', ') : 'Fechado'}</dd>`; })}</dl></section>`);
+  if (s.address) info.push(h`<section class="si-addr"><h2>Endereço</h2><p>${s.address}</p><p><a class="lnk" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${ICON.pin} Abrir no mapa</a></p></section>`);
+  if (s.phone || s.instagram) info.push(h`<section class="si-contact"><h2>Contato</h2>
+      ${s.phone ? h`<p><a class="lnk" href="${waLink(s.phone)}" target="_blank" rel="noopener">${ICON.chat} WhatsApp <span class="sel">${phone}</span></a></p>` : ''}
+      ${s.instagram ? h`<p><a class="lnk" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${ICON.insta} @${s.instagram}</a></p>` : ''}
+    </section>`);
   const body = h`
   ${s.is_demo ? h`<div class="demo-note">${words(s.niche).Shop} de demonstração do ${PLATFORM.name}. Os agendamentos feitos aqui são de teste.</div>` : ''}
-  <header class="sh-head"><div class="wrap">
-    <a class="mono" href="/b/${s.slug}"><span aria-hidden="true">${initials(s.name)}</span><span class="sr">Início da página da ${s.name}</span></a>
-    <div class="sh-id"><h1>${s.name}</h1><p>${status}${s.address ? h` · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}" target="_blank" rel="noopener">${s.address}</a>` : ''}</p></div>
-  </div></header>
-  <div class="wrap sh-grid">
+  <header class="sh-head">
+    <div class="sh-cover ${img.cover ? 'photo' : 'band'}">${img.cover ? h`<img src="/b/${s.slug}/img/capa?v=${img.cover}" alt="" width="1600" height="600" fetchpriority="high">` : ''}</div>
+    <div class="wrap sh-id">
+      <a class="mono ${img.logo ? 'has-logo' : ''}" href="/b/${s.slug}">${img.logo ? h`<img src="/b/${s.slug}/img/logo?v=${img.logo}" alt="" width="96" height="96">` : h`<span aria-hidden="true">${initials(s.name)}</span>`}<span class="sr">Início da página da ${s.name}</span></a>
+      <div class="sh-name">
+        <h1>${s.name}</h1>
+        ${s.description ? h`<p class="sh-desc">${s.description}</p>` : ''}
+        <p class="sh-meta"><span class="sh-status">${status}</span>${s.address ? h`<a class="sh-addr" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${ICON.pin}<span>${s.address}</span></a>` : ''}</p>
+      </div>
+      ${s.phone || s.instagram ? h`<p class="sh-quick">
+        ${s.phone ? h`<a class="qbtn" href="${waLink(s.phone)}" target="_blank" rel="noopener">${ICON.chat} WhatsApp</a>` : ''}
+        ${s.instagram ? h`<a class="qbtn" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${ICON.insta} Instagram</a>` : ''}
+      </p>` : ''}
+    </div>
+  </header>
+  <div class="wrap sh-grid ${info.length ? '' : 'solo'}">
   <main class="sh-main" id="conteudo">${main}</main>
-  <aside class="sh-info">
-    <section><h2>Horários</h2><dl class="hours">${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const iv = shopH.filter((x) => x.weekday === wd); return h`<dt class="${wd === nowL.weekday ? 'today' : ''}">${DOWL[wd]}</dt><dd class="${wd === nowL.weekday ? 'today' : ''}">${iv.length ? iv.map((x) => `${hhmm(x.start_min)}–${hhmm(x.end_min)}`).join(', ') : 'Fechado'}</dd>`; })}</dl></section>
-    <section><h2>Contato</h2>
-      ${s.description ? h`<p>${s.description}</p>` : ''}
-      ${s.phone ? h`<p>WhatsApp <span class="sel">${fmtPhone(s.phone.replace(/^55(?=\d{10,11}$)/, ''))}</span></p>` : ''}
-      ${s.instagram ? h`<p><a href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">@${s.instagram}</a></p>` : ''}
-    </section>
-  </aside>
+  ${info.length ? h`<aside class="sh-info" aria-label="Informações">${info}</aside>` : ''}
   </div>
   <footer class="sh-foot"><div class="wrap"><p class="powered">Agendamento por <a href="/">${PLATFORM.name}</a></p></div></footer>`;
   return doc({ title, body, css: ['shop.css'], scripts: ['forms.js'], fonts: [t.preset.fonts], style: themeVars(s.theme), bodyClass: `t-${t.id}`, desc: s.description || `Agende seu horário na ${s.name}.`,
@@ -99,8 +116,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
     body = h`<h2>Escolha o serviço</h2>${err}<p class="hint">Pode marcar mais de um. Tempo e valor somam.</p>
       <form method="get" action="${base}" class="menu-form">
         <ul class="menu">${d.services.map((x) => h`<li><label class="item"><input type="checkbox" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
-          <span class="box">${ICON.check}</span><span class="nm">${x.name}</span><span class="dots"></span><span class="pr">${brl(x.price_cents)}</span>
-          <span class="ds">${x.description}</span><span class="du">${x.duration_min} min</span></label></li>`)}</ul>
+          <span class="box">${ICON.check}</span><span class="what"><span class="nm">${x.name}</span>${x.description ? h`<span class="ds">${x.description}</span>` : ''}<span class="du">${ICON.clock}${x.duration_min} min</span></span><span class="pr">${brl(x.price_cents)}</span></label></li>`)}</ul>
         <input type="hidden" name="pro" value="1">
         <div class="bar"><span class="hint">Escolha ao menos um serviço</span><button class="btn primary">Continuar</button></div>
       </form>`;

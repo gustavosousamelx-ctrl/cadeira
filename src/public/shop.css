@@ -16,18 +16,48 @@ button,input{font:inherit;color:inherit}
 .sel{user-select:all;font-weight:600}
 .demo-note{background:var(--ink);color:var(--bg);font-size:13px;text-align:center;padding:7px 16px}
 
-.sh-head{padding-block:28px 18px}
-.sh-head .wrap{display:flex;gap:14px;align-items:center}
-.mono{width:56px;height:56px;flex:none;border-radius:12px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;text-decoration:none;font-family:var(--f-display);font-weight:var(--display-weight);font-size:24px;letter-spacing:.02em}
-.sh-id{min-width:0}
-.sh-id h1{font-family:var(--f-display);font-weight:var(--display-weight);text-transform:var(--display-case);font-size:clamp(30px,7vw,44px);line-height:.95;letter-spacing:.005em}
-.t-salao .sh-id h1,.t-limpo .sh-id h1{line-height:1.05;letter-spacing:-.02em}
-.sh-id p{font-size:14px;color:var(--muted);margin-top:6px}
-.sh-id p a{color:var(--muted)}
+/* Topo: a "fachada". Foto de capa enviada pelo dono ou, sem foto, uma faixa na cor do tema com textura leve
+   (no Ofício, um toldo listrado com a borda recortada). O logo, ou as iniciais, fica por cima da borda. */
+.sh-head{padding-bottom:24px}
+.sh-cover{position:relative;height:clamp(140px,30vw,280px);background-color:var(--accent);overflow:hidden}
+.sh-cover.band{height:clamp(120px,22vw,210px)}
+.sh-cover.photo{background-color:var(--line)}
+.sh-cover.photo img{display:block;width:100%;height:100%;object-fit:cover}
+.t-oficio .sh-cover.band{overflow:visible;margin-bottom:12px;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 22px,transparent 22px 44px)}
+.t-oficio .sh-cover.band::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;background:radial-gradient(circle at 11px 0,var(--accent) 11px,transparent 11.5px) 0 0/22px 12px repeat-x}
+.t-salao .sh-cover.band{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,transparent 1px 9px)}
+.t-beleza .sh-cover.band{background-image:radial-gradient(rgba(255,255,255,.2) 1.3px,transparent 1.8px);background-size:16px 16px}
+.t-noturno .sh-cover.band{background-color:color-mix(in srgb,var(--accent) 22%,var(--bg));background-image:linear-gradient(color-mix(in srgb,var(--accent) 22%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--accent) 22%,transparent) 1px,transparent 1px);background-size:28px 28px;background-position:-1px -1px}
+.t-limpo .sh-cover.band{background-image:radial-gradient(rgba(255,255,255,.16) 1px,transparent 1.5px);background-size:22px 22px}
+
+.sh-id{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"logo name quick";column-gap:22px;align-items:start}
+.mono{grid-area:logo;position:relative;z-index:1;width:112px;height:112px;margin-top:-56px;border-radius:22px;border:4px solid var(--bg);background:var(--surface);color:var(--accent);display:grid;place-items:center;overflow:hidden;text-decoration:none;font-family:var(--f-display);font-weight:var(--display-weight);font-size:40px;letter-spacing:.02em}
+.t-oficio .sh-cover.band + .sh-id .mono{margin-top:-68px}
+.mono img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-name{grid-area:name;min-width:0;padding-top:18px;display:grid;gap:8px}
+.sh-name h1{font-family:var(--f-display);font-weight:var(--display-weight);text-transform:var(--display-case);font-size:clamp(34px,5vw,54px);line-height:.95;letter-spacing:.005em}
+.t-salao .sh-name h1,.t-beleza .sh-name h1,.t-limpo .sh-name h1{line-height:1.05;letter-spacing:-.015em}
+.t-noturno .sh-name h1{font-stretch:75%;letter-spacing:0}
+.sh-desc{font-size:16px;max-width:60ch;text-wrap:pretty}
+.sh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.sh-addr{display:inline-flex;gap:5px;align-items:center;color:var(--muted);text-decoration:none;min-width:0}
+.sh-addr span{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.sh-addr:hover span{text-decoration-color:currentColor}
+.sh-addr .i{width:16px;height:16px}
 .open{color:var(--ink);font-weight:600}
 .open::before,.closed::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#1E8A55;vertical-align:1px}
-.closed{font-weight:600}
+.closed{color:var(--ink);font-weight:600}
 .closed::before{background:var(--muted)}
+.sh-quick{grid-area:quick;display:flex;gap:8px;padding-top:20px}
+.qbtn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
+.qbtn:hover{border-color:var(--ink)}
+@media (max-width:899px){
+  .sh-id{grid-template-columns:minmax(0,1fr);grid-template-areas:"logo" "name" "quick"}
+  .mono{width:84px;height:84px;margin-top:-42px;border-radius:18px;font-size:30px}
+  .t-oficio .sh-cover.band + .sh-id .mono{margin-top:-54px}
+  .sh-name{padding-top:12px;gap:6px}
+  .sh-quick{padding-top:14px}
+}
 
 .sh-main{padding-bottom:40px}
 .book{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:clip}
@@ -55,21 +85,25 @@ button,input{font:inherit;color:inherit}
 .alert{padding:10px 12px;border-radius:10px;border:1px solid var(--accent);font-size:14px;font-weight:500}
 .empty{color:var(--muted);font-size:15px;padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center}
 
-/* tabela de preços */
-.menu{list-style:none;margin:0;padding:0}
-.item{display:grid;grid-template-columns:26px auto 1fr auto;column-gap:10px;align-items:baseline;padding:13px 2px;border-top:1px solid var(--line);cursor:pointer;position:relative}
+/* tabela de preços: nome e preço na mesma linha, preço no tipo do letreiro */
+.menu{list-style:none;margin:0 -18px;padding:0}
+.item{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:14px;align-items:start;padding:15px 18px;border-top:1px solid var(--line);cursor:pointer;position:relative}
 .menu li:first-child .item{border-top:0}
 .item input{position:absolute;opacity:0;pointer-events:none}
-.item .box{width:20px;height:20px;border:1.5px solid var(--muted);border-radius:5px;align-self:center;display:grid;place-items:center;color:var(--on-accent)}
-.item .box .i{width:14px;height:14px;opacity:0}
+.item .box{width:22px;height:22px;margin-top:1px;border:1.5px solid var(--muted);border-radius:6px;display:grid;place-items:center;color:var(--on-accent)}
+.item .box .i{width:15px;height:15px;opacity:0}
+.item:has(input:checked){background:color-mix(in srgb,var(--accent) 8%,var(--surface));box-shadow:inset 3px 0 0 var(--accent)}
 .item input:checked ~ .box{background:var(--accent);border-color:var(--accent)}
 .item input:checked ~ .box .i{opacity:1}
 .item input:focus-visible ~ .box{outline:2px solid var(--accent);outline-offset:2px}
-.item .nm{font-weight:600}
-.item .dots{border-bottom:2px dotted var(--line);transform:translateY(-5px);min-width:12px}
-.item .pr{font-weight:700;white-space:nowrap}
-.item .ds{grid-column:2/4;font-size:13px;color:var(--muted)}
-.item .du{grid-column:4;font-size:13px;color:var(--muted);text-align:right}
+.item .what{display:grid;gap:3px;min-width:0}
+.item .nm{font-weight:600;font-size:16px;line-height:1.3}
+.item .ds{font-size:14px;color:var(--muted);text-wrap:pretty}
+.item .du{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
+.item .du .i{width:14px;height:14px}
+.item .pr{font-variant-numeric:lining-nums tabular-nums;font-family:var(--f-display);font-weight:var(--display-weight);font-size:22px;line-height:1.1;white-space:nowrap;text-align:right}
+.t-salao .item .pr,.t-beleza .item .pr{font-size:21px}
+.t-limpo .item .pr{font-size:19px}
 .item:hover .nm{text-decoration:underline;text-underline-offset:3px}
 
 .pros{list-style:none;margin:0;padding:0}
@@ -126,17 +160,28 @@ a.day:hover{background:var(--bg)}
 .keep{padding:10px 12px;border-left:3px solid var(--accent);background:var(--bg)}
 .cancel{margin:0}
 
-/* desktop: agendamento + informações ao lado; celular: informações abaixo */
-.sh-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;padding-bottom:40px}
+/* celular: agendamento primeiro, informações depois; desktop (900px+): informações ao lado, fixas na rolagem */
+.sh-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;padding-bottom:40px}
+.sh-grid.solo{max-width:760px}
 .sh-main{padding-bottom:0;min-width:0}
-.sh-info{position:sticky;top:20px;display:grid;gap:22px;font-size:14px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.sh-info h2{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--muted)}
-.sh-info section{display:grid;gap:6px;align-content:start}
-@media (max-width:900px){.sh-grid{grid-template-columns:minmax(0,1fr)}.sh-info{position:static}}
+.sh-info{display:grid;font-size:15px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.sh-info section{display:grid;gap:6px;align-content:start;padding:18px 20px;border-top:1px solid var(--line)}
+.sh-info section:first-child{border-top:0}
+.sh-info h2{font-size:15px;font-weight:700;margin-bottom:4px}
+.lnk{display:inline-flex;gap:7px;align-items:center;text-underline-offset:3px;font-weight:500}
+.lnk .i{width:17px;height:17px;color:var(--muted)}
+@media (min-width:900px){
+  .sh-grid{grid-template-columns:minmax(0,1fr) 320px;gap:28px}
+  .sh-info{position:sticky;top:20px;font-size:14px}
+}
 .sh-foot{border-top:1px solid var(--line);padding-block:18px 28px;font-size:14px}
-.hours{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0}
-.hours dd{margin:0}
+.hours{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}
+.hours dt,.hours dd{margin:0;padding:2px 0}
+.hours dd{text-align:right}
+.hours dd.off{color:var(--muted)}
 .hours .today{font-weight:700}
+.hours dt.today{position:relative}
+.hours dt.today::before{content:"";position:absolute;left:-12px;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--accent)}
 .powered{font-size:12px;color:var(--muted)}
 
 
@@ -160,11 +205,6 @@ button.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   body{font-size:15px}
   .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
   .demo-note{font-size:12px;padding:8px 16px;line-height:1.4}
-  .sh-head{padding-block:16px 12px}
-  .sh-head .wrap{gap:12px}
-  .mono{width:48px;height:48px;font-size:18px;border-radius:12px}
-  .sh-id h1{font-size:clamp(1.5rem,1.15rem + 2.4vw,1.9rem);text-wrap:balance;line-height:1.1}
-  .sh-id p{font-size:13px;margin-top:4px}
   .pane{border-radius:16px}
   .pane h2{font-size:1.2rem;letter-spacing:-.01em;text-wrap:balance}
   .hint{font-size:13px}
