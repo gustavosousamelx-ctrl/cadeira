@@ -13,7 +13,8 @@ function splitPick(name: string, phone: string): [string, string] {
   if (i < 0) return [name, phone];
   return [name.slice(0, i).trim(), digits(phone) ? phone : digits(name.slice(i + 3))];
 }
-import { signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, type User, type Ctx } from './domain/accounts.ts';
+import { signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, setNiche, type User, type Ctx } from './domain/accounts.ts';
+import { NICHES, isNiche, words } from './domain/niches.ts';
 import { deliverSupportNotices, mailerFromEnv, type Mailer } from './lib/mail.ts';
 import { ICON_SVG } from './web/html.ts';
 import { availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber } from './domain/booking.ts';
@@ -173,7 +174,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/criar-conta', async (c) => {
     const available = await db.system(q => q.one('select 1 from plans where active limit 1'));
     const plan = await activePlanById(db, c.req.query('plano'));
-    return c.html(site.signupPage({ host: host(c), unavailable: !available, plan }), available ? 200 : 503);
+    const nicho = c.req.query('nicho'); // só pré-seleciona o tipo de negócio; o servidor valida de novo no envio
+    return c.html(site.signupPage({ host: host(c), unavailable: !available, plan, v: isNiche(nicho) ? { niche: nicho } : undefined }), available ? 200 : 503);
   });
   app.post('/criar-conta', async (c) => {
     const f = await form(c);
@@ -381,12 +383,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     });
     return go(c, `/app/s/${ctx.shop.slug}/pagina`, { ok: 'saved' });
   });
+  // tipo de negócio: muda só o vocabulário; os serviços cadastrados ficam como estão
+  app.post(P('/pagina/nicho'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await setNiche(db, ctx, f.niche); return go(c, nx(ctx, f, `/app/s/${ctx.shop.slug}/pagina`), { ok: 'saved' }); });
   app.post(P('/pagina/despublicar'), async (c) => { const ctx = await ctxOf(c); await setPublished(db, ctx, false); return go(c, `/app/s/${ctx.shop.slug}/pagina`, { ok: 'unpublished' }); });
 
-  /* ---------- página pública de cada barbearia ---------- */
+  /* ---------- página pública de cada estabelecimento ---------- */
   async function loadShop(c: C) {
     const shop = await publicShop(db, c.req.param('slug')!);
-    if (!shop) throw notFound('Barbearia não encontrada.');
+    if (!shop) throw notFound('Página de agendamento não encontrada.');
     if (!shop.published) {
       const u = c.get('user');
       const member = u && (await db.system((q) => q.one('select 1 from memberships where shop_id = $1 and user_id = $2', [shop.id, u.id])));
@@ -443,7 +447,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     rateLimit(`view:${ip(c)}`, 240, 60_000); // página pública calcula agenda: limita abuso
     const d = await loadShop(c);
     if (!d) return c.html(shopView.notPublished(c.req.param('slug')), 404);
-    if (!(d as any).ent.ok) return c.html(shopView.unavailable(d.shop.name), 503);
+    if (!(d as any).ent.ok) return c.html(shopView.unavailable(d.shop), 503);
     const sel = readSel(c);
     if (sel.t && Number.isNaN(Date.parse(sel.t))) sel.t = undefined;
     const extra = await flowData(d, sel);
@@ -461,7 +465,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/b/:slug/reservar', async (c) => {
     const d = await loadShop(c);
     if (!d) throw notFound();
-    if (!(d as any).ent.ok) return c.html(shopView.unavailable(d.shop.name), 503); // bloqueio também no servidor, não só na tela
+    if (!(d as any).ent.ok) return c.html(shopView.unavailable(d.shop), 503); // bloqueio também no servidor, não só na tela
     const f = await form(c);
     const sel: shopView.Sel = { s: [].concat(f.s ?? []), p: f.p, t: f.t && !Number.isNaN(Date.parse(f.t)) ? f.t : undefined };
     if (f.website) return c.text('Não foi possível concluir.', 400); // armadilha para robôs
@@ -530,7 +534,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const token = c.req.param('token'), f = await form(c);
     rateLimit(`manage:${ip(c)}`, 30, 10 * 60_000);
     try {
-      if (!entitlement(await loadSub(db, shop.id), shop.is_demo).ok) throw new AppError(503, 'unavailable', 'A remarcação online está indisponível agora. Fale com a barbearia.');
+      if (!entitlement(await loadSub(db, shop.id), shop.is_demo).ok) throw new AppError(503, 'unavailable', `A remarcação online está indisponível agora. Fale com ${words(shop.niche).a}.`);
       const result = await rescheduleByCustomer(db, shop, token, f.t);
       if (result.changed) void notifyShop(c, shop, 'remarcado', result.id);
       else return c.redirect(`/b/${shop.slug}/reserva/${token}`, 303);
@@ -702,7 +706,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   // painel instalável no celular (tela inicial, sem barra do navegador)
   app.get('/manifest.webmanifest', (c) => c.body(JSON.stringify({
-    name: PLATFORM.name, short_name: PLATFORM.name, description: 'Agenda, caixa e clientes da barbearia.', lang: 'pt-BR',
+    name: PLATFORM.name, short_name: PLATFORM.name, description: 'Agenda, caixa e clientes do seu negócio.', lang: 'pt-BR',
     start_url: '/app', scope: '/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#17130F',
     icons: [
       { src: '/static/img/icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -732,6 +736,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/privacidade', (c) => c.html(site.privacyPage(!!c.get('user'))));
   // verificação de saúde para a hospedagem (sem dados sensíveis)
   app.get('/saude', async (c) => { await db.system((q) => q.one('select 1 ok')); return c.json({ ok: true }); });
+
+  /* ---------- páginas de cada nicho no site (a home continua focada em barbearia) ---------- */
+  for (const n of NICHES) if (n !== 'barbearia') app.get(`/${n}`, async (c) => {
+    const plans = await activePlans(db);
+    const trialDays = (plans.find((p) => p.id === 'profissional') ?? plans[0])?.trial_days ?? 0;
+    return c.html(site.nichePage(n, { trialDays, user: !!c.get('user'), plans, billingOpen: !!prov }));
+  });
 
   /* ---------- planos no site ---------- */
   app.get('/planos', async (c) => c.html(site.plansPage(await activePlans(db), !!c.get('user'), !!prov)));

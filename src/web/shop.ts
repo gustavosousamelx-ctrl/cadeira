@@ -3,6 +3,7 @@ import type { Shop } from '../domain/accounts.ts';
 import { resolveTheme, themeVars } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, toLocal, clock, addDays, newToken } from '../lib/core.ts';
 import { dayLabel } from './panel.ts';
+import { words } from '../domain/niches.ts';
 
 const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DOWL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -10,12 +11,12 @@ const initials = (n: string) => n.replace(/&/g, ' ').split(/\s+/).filter((w) => 
 
 export interface ShopData { shop: Shop; services: any[]; pros: any[]; hours: any[] }
 
-/** Prévia ao compartilhar o link (WhatsApp, Instagram) e dados estruturados para o Google (schema.org HairSalon). */
+/** Prévia ao compartilhar o link (WhatsApp, Instagram) e dados estruturados para o Google (tipo schema.org do nicho: HairSalon, NailSalon...). */
 function meta(d: ShopData, url: string) {
   const s = d.shop, desc = s.description || `Agende seu horário na ${s.name}.`;
   const wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const ld = {
-    '@context': 'https://schema.org', '@type': 'HairSalon', name: s.name, url, description: desc,
+    '@context': 'https://schema.org', '@type': words(s.niche).schema, name: s.name, url, description: desc,
     ...(s.address ? { address: s.address } : {}),
     ...(s.phone ? { telephone: '+' + (s.phone.length <= 11 ? '55' + s.phone : s.phone) } : {}),
     openingHoursSpecification: d.hours.filter((x) => !x.professional_id).map((x) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: wd[x.weekday], opens: hhmm(x.start_min), closes: hhmm(x.end_min) })),
@@ -44,7 +45,7 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
     }
   }
   const body = h`
-  ${s.is_demo ? h`<div class="demo-note">Barbearia de demonstração do ${PLATFORM.name}. Os agendamentos feitos aqui são de teste.</div>` : ''}
+  ${s.is_demo ? h`<div class="demo-note">${words(s.niche).Shop} de demonstração do ${PLATFORM.name}. Os agendamentos feitos aqui são de teste.</div>` : ''}
   <header class="sh-head"><div class="wrap">
     <a class="mono" href="/b/${s.slug}"><span aria-hidden="true">${initials(s.name)}</span><span class="sr">Início da página da ${s.name}</span></a>
     <div class="sh-id"><h1>${s.name}</h1><p>${status}${s.address ? h` · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}" target="_blank" rel="noopener">${s.address}</a>` : ''}</p></div>
@@ -65,8 +66,8 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
     noindex: opts.noindex || s.is_demo, head: opts.url && !opts.noindex ? meta(d, opts.url) : undefined });
 }
 
-export function unavailable(name: string) {
-  return doc({ title: name, css: ['site.css'], body: h`<main class="center-msg" id="conteudo"><h1>${name}</h1><p>O agendamento online está temporariamente indisponível. Fale direto com a barbearia para marcar seu horário.</p></main>` });
+export function unavailable(shop: Pick<Shop, 'name' | 'niche'>) {
+  return doc({ title: shop.name, css: ['site.css'], body: h`<main class="center-msg" id="conteudo"><h1>${shop.name}</h1><p>O agendamento online está temporariamente indisponível. Fale direto com ${words(shop.niche).a} para marcar seu horário.</p></main>` });
 }
 export function notPublished(name: string) {
   return doc({ title: name, css: ['site.css'], body: h`<main class="center-msg" id="conteudo"><h1>${name}</h1><p>Esta página de agendamento ainda não foi publicada.</p></main>` });
@@ -127,7 +128,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
         <div class="field"><label for="nm">Nome</label><input class="input" id="nm" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${extra.form?.name ?? ''}"></div>
         <div class="field"><label for="ph">WhatsApp</label><input class="input" id="ph" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="(11) 98765-4321" value="${extra.form?.phone ?? ''}"></div>
         <div class="hp" aria-hidden="true"><label for="ws">Não preencha</label><input id="ws" name="website" tabindex="-1" autocomplete="off"></div>
-        <p class="hint">Pagamento na barbearia. Você recebe um link para ver, remarcar ou cancelar o horário${d.shop.policy.cancel_until_min ? ` até ${d.shop.policy.cancel_until_min >= 1440 ? '1 dia' : d.shop.policy.cancel_until_min / 60 + 'h'} antes` : ''}.</p>
+        <p class="hint">Pagamento ${words(d.shop.niche).na}. Você recebe um link para ver, remarcar ou cancelar o horário${d.shop.policy.cancel_until_min ? ` até ${d.shop.policy.cancel_until_min >= 1440 ? '1 dia' : d.shop.policy.cancel_until_min / 60 + 'h'} antes` : ''}.</p>
         <p class="hint privacy">Seu nome e WhatsApp ficam só com a ${d.shop.name}, para o agendamento e o lembrete. Nada de propaganda de outras empresas.</p>
         <div class="bar"><a class="btn ghost" href="${base + qs({ s: sel.s, p: sel.p, d: sel.d })}">Trocar horário</a><button class="btn primary">Confirmar horário</button></div>
       </form>`;
@@ -137,7 +138,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
 
 type Move = { blocked: boolean; days: { date: string; open: boolean; n: number }[]; d: string; slots: any[] };
 function moveSection(d: ShopData, link: string, m: Move) {
-  if (m.blocked) return h`<div class="alert">A remarcação online está indisponível agora. Fale com a barbearia.</div>`;
+  if (m.blocked) return h`<div class="alert">A remarcação online está indisponível agora. Fale com ${words(d.shop.niche).a}.</div>`;
   const t0 = toLocal(clock.now(), d.shop.timezone).date;
   const groups = [['Manhã', 0, 720], ['Tarde', 720, 1080], ['Noite', 1080, 1440]].map(([l, a, b]) => [l, m.slots.filter((x) => x.min >= (a as number) && x.min < (b as number))] as const).filter((g) => g[1].length);
   return h`<section class="move" id="remarcar"><h3>Escolha o novo horário</h3>
@@ -162,7 +163,7 @@ export function managePage(d: ShopData, b: any, token: string, o: { fresh?: bool
     ${o.moved ? h`<p class="ok" role="status">${ICON.check} Horário remarcado</p>` : ''}
     ${b.status === 'cancelled' ? h`<div class="alert">${o.cancelled ? 'Reserva cancelada. O horário foi liberado.' : 'Esta reserva foi cancelada.'}</div>` : ''}
     ${b.client_confirmed_at && b.status !== 'cancelled' ? h`<p class="ok presence" role="status">${ICON.check} Presença confirmada${o.confirmed ? '. Até lá!' : ''}</p>` : ''}
-    ${b.canConfirm && !o.fresh && !o.move ? h`<form method="post" action="${link}/confirmar" class="confirm"><button class="btn primary wide">${ICON.check} Confirmar presença</button><p class="hint">Assim a barbearia sabe que pode contar com você.</p></form>` : ''}
+    ${b.canConfirm && !o.fresh && !o.move ? h`<form method="post" action="${link}/confirmar" class="confirm"><button class="btn primary wide">${ICON.check} Confirmar presença</button><p class="hint">Assim ${words(s.niche).a} sabe que pode contar com você.</p></form>` : ''}
     <dl class="comanda">
       <dt>Quando</dt><dd>${dayLabel(L.date)}, ${hhmm(L.minutes)}</dd>
       <dt>Serviço</dt><dd>${services}</dd>
@@ -173,10 +174,10 @@ export function managePage(d: ShopData, b: any, token: string, o: { fresh?: bool
     ${o.move ? moveSection(d, link, o.move) : b.status !== 'cancelled' ? h`<div class="actions">
       <a class="btn" href="${gcal}" target="_blank" rel="noopener">${ICON.agenda} Salvar na agenda</a>
       ${b.canChange ? h`<a class="btn" href="${link}?remarcar=1#remarcar">${ICON.clock} Remarcar</a>` : ''}
-      ${s.phone ? h`<a class="btn" href="https://wa.me/${s.phone.length <= 11 ? '55' + s.phone : s.phone}?text=${encodeURIComponent(`Olá! Tenho horário ${dayLabel(L.date)} às ${hhmm(L.minutes)} (${services}).`)}" target="_blank" rel="noopener">Falar com a barbearia</a>` : ''}
+      ${s.phone ? h`<a class="btn" href="https://wa.me/${s.phone.length <= 11 ? '55' + s.phone : s.phone}?text=${encodeURIComponent(`Olá! Tenho horário ${dayLabel(L.date)} às ${hhmm(L.minutes)} (${services}).`)}" target="_blank" rel="noopener">Falar com ${words(s.niche).a}</a>` : ''}
     </div>` : ''}
     ${o.fresh ? h`<p class="hint keep">Guarde este link para consultar sua reserva. Compartilhe apenas com quem pode gerenciá-la.</p>` : ''}
-    ${o.move ? '' : b.canCancel ? h`<form method="post" action="${link}/cancelar" class="cancel"><button class="btn ghost danger">Cancelar reserva</button></form>` : b.status !== 'cancelled' && b.status !== 'completed' ? h`<p class="hint">Para cancelar ou remarcar agora, fale com a barbearia.</p>` : ''}
+    ${o.move ? '' : b.canCancel ? h`<form method="post" action="${link}/cancelar" class="cancel"><button class="btn ghost danger">Cancelar reserva</button></form>` : b.status !== 'cancelled' && b.status !== 'completed' ? h`<p class="hint">Para cancelar ou remarcar agora, fale com ${words(s.niche).a}.</p>` : ''}
     <p><a href="/b/${s.slug}">Fazer outro agendamento</a></p>
   </section>`, { noindex: true });
 }

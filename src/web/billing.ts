@@ -1,3 +1,4 @@
+import { words } from '../domain/niches.ts';
 import { h, ICON } from './html.ts';
 import type { Ctx } from '../domain/accounts.ts';
 import { can } from '../domain/accounts.ts';
@@ -63,9 +64,9 @@ export function billingPage(ctx: Ctx, d: { sub: any; plans: any[]; payments: any
 export function blockedPage(ctx: Ctx, billingOn = true) {
   const owner = can(ctx, 'billing.manage');
   return layout(ctx, '', 'Acesso suspenso', h`<section class="block blocked"><p>${billingOn ? ctx.ent?.message : 'O período de teste terminou.'}</p>
-    ${!owner ? h`<p class="muted">Fale com o proprietário da barbearia para regularizar.</p>`
+    ${!owner ? h`<p class="muted">Fale com o proprietário ${words(ctx.shop.niche).da} para regularizar.</p>`
       : billingOn ? h`<a class="btn primary" href="/app/s/${ctx.shop.slug}/assinatura">${ICON.card} Ver planos e pagar</a>`
-      : h`<p>Quer continuar usando? Fale com a gente que liberamos mais tempo para a sua barbearia.</p>${contactButtons()}`}
+      : h`<p>Quer continuar usando? Fale com a gente que liberamos mais tempo para ${words(ctx.shop.niche).sua}.</p>${contactButtons()}`}
     <p class="hint">Seus dados estão guardados. Nada foi apagado.</p></section>`);
 }
 /** WhatsApp do suporte (quando configurado) e formulário de contato. */

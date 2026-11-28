@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import type { Db, Q } from '../db/db.ts';
+import { NICHES, NICHE, isNiche, words, type Niche } from './niches.ts';
 import { AppError, RESERVED_SLUGS, clock, forbidden, hashPassword, invalid, newToken, notFound, sha256, verifyPassword, rateLimit, normalizeSlug } from '../lib/core.ts';
 
 /* ---------- papéis e permissões (verificados sempre no servidor) ---------- */
 export type Role = 'owner' | 'manager' | 'reception' | 'barber';
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Proprietário', manager: 'Gerente', reception: 'Recepção', barber: 'Barbeiro' };
+/** Rótulo do papel no vocabulário do nicho: o papel "barber" é quem atende (barbeiro, tatuador, profissional...). */
+export const roleLabel = (role: Role, niche?: unknown) => role === 'barber' ? words(niche).Pro : ROLE_LABEL[role];
 const ALL: Role[] = ['owner', 'manager', 'reception', 'barber'];
 export const PERMS = {
   'agenda.all': ['owner', 'manager', 'reception'],      // ver e mexer na agenda de toda a equipe
@@ -24,7 +27,7 @@ export const PERMS = {
 } satisfies Record<string, Role[]>;
 export type Perm = keyof typeof PERMS;
 
-export interface Shop { id: string; slug: string; name: string; timezone: string; description: string; address: string; phone: string; instagram: string; theme: any; policy: Policy; published: boolean; is_demo: boolean; notify_email?: boolean }
+export interface Shop { id: string; slug: string; name: string; timezone: string; description: string; address: string; phone: string; instagram: string; theme: any; policy: Policy; published: boolean; is_demo: boolean; notify_email?: boolean; niche: Niche }
 export interface Policy { slot_step_min: number; min_notice_min: number; max_days_ahead: number; cancel_until_min: number }
 export interface User { id: string; email: string; name: string; is_platform_admin: boolean }
 export interface Ctx { user: User; shop: Shop; role: Role; professionalId: string | null; ent?: { ok: boolean; level: 'ok' | 'warn' | 'blocked'; message: string } }
@@ -32,15 +35,17 @@ export interface Ctx { user: User; shop: Shop; role: Role; professionalId: strin
 export const can = (ctx: Ctx, p: Perm) => (PERMS[p] as Role[]).includes(ctx.role);
 export function must(ctx: Ctx, p: Perm) { if (!can(ctx, p)) throw forbidden(); }
 
-const SHOP_COLS = 'id, slug, name, timezone, description, address, phone, instagram, theme, policy, published, is_demo, notify_email';
+const SHOP_COLS = 'id, slug, name, timezone, description, address, phone, instagram, theme, policy, published, is_demo, notify_email, niche';
 
 /* ---------- cadastro: cria conta + estabelecimento já provisionado ---------- */
 export const signupSchema = z.object({
   name: z.string().trim().min(2, 'Informe seu nome.').max(80),
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(120),
   password: z.string().min(8, 'A senha precisa de pelo menos 8 caracteres.').max(200),
-  shopName: z.string().trim().min(2, 'Informe o nome da barbearia.').max(60),
+  shopName: z.string().trim().min(2, 'Informe o nome do seu negócio.').max(60),
   slug: z.string().transform(normalizeSlug).pipe(z.string().min(3, 'Use pelo menos 3 letras ou números.')),
+  // sem nicho no formulário = barbearia (como sempre foi); valor desconhecido é recusado
+  niche: z.preprocess((v) => v === undefined || v === '' ? 'barbearia' : v, z.enum(NICHES, { error: 'Escolha o tipo de negócio.' })),
 });
 export type SignupInput = z.infer<typeof signupSchema>;
 
@@ -63,7 +68,7 @@ export async function signup(db: Db, raw: unknown, planId?: string) {
       if (await q.one('select 1 from users where email = $1', [input.email])) throw emailTaken();
       if (await q.one('select 1 from shops where slug = $1', [input.slug])) throw slugTaken();
       const user = await q.one<User>('insert into users (email, name, password_hash) values ($1,$2,$3) returning id, email, name, is_platform_admin', [input.email, input.name, hash]);
-      const shop = await provisionShop(q, { name: input.shopName, slug: input.slug, ownerId: user!.id, ownerName: input.name, planId });
+      const shop = await provisionShop(q, { name: input.shopName, slug: input.slug, ownerId: user!.id, ownerName: input.name, planId, niche: input.niche });
       return { user: user!, shop };
     });
   } catch (e: any) {
@@ -74,19 +79,20 @@ export async function signup(db: Db, raw: unknown, planId?: string) {
 }
 
 /** Provisiona um estabelecimento novo: dono, profissional, horários, serviços iniciais e teste do plano. */
-export async function provisionShop(q: Q, o: { name: string; slug: string; ownerId: string; ownerName: string; isDemo?: boolean; planId?: string }) {
+export async function provisionShop(q: Q, o: { name: string; slug: string; ownerId: string; ownerName: string; isDemo?: boolean; planId?: string; niche?: Niche }) {
   const plan = await q.one(`select id, trial_days from plans where active or $2::boolean
     order by (id = $1) desc, sort, id limit 1`, [o.planId || 'profissional', !!o.isDemo]);
   if (!plan) throw new AppError(503, 'signup_paused', 'Os cadastros estão temporariamente pausados.');
-  const shop = await q.one<Shop>(`insert into shops (slug, name, is_demo) values ($1,$2,$3) returning ${SHOP_COLS}`, [o.slug, o.name, !!o.isDemo]);
+  const niche = NICHE[o.niche ?? 'barbearia'];
+  const shop = await q.one<Shop>(`insert into shops (slug, name, is_demo, niche) values ($1,$2,$3,$4) returning ${SHOP_COLS}`, [o.slug, o.name, !!o.isDemo, niche.id]);
   const sid = shop!.id;
   const pro = await q.one('insert into professionals (shop_id, name, title, sort) values ($1,$2,$3,0) returning id', [sid, o.ownerName, 'Proprietário']);
   await q.exec(`insert into memberships (shop_id, user_id, role, professional_id) values ($1,$2,'owner',$3)`, [sid, o.ownerId, pro!.id]);
   // expediente sugerido da casa: ter-sex 9h-19h, sáb 8h-17h (editável no onboarding)
   for (const wd of [2, 3, 4, 5]) await q.exec('insert into working_hours (shop_id, weekday, start_min, end_min) values ($1,$2,540,1140)', [sid, wd]);
   await q.exec('insert into working_hours (shop_id, weekday, start_min, end_min) values ($1,6,480,1020)', [sid]);
-  const starters: [string, string, number, number][] = [['Corte', 'Máquina ou tesoura, com finalização', 30, 4500], ['Barba', 'Toalha quente e navalha', 30, 3500], ['Corte e barba', 'Os dois no mesmo horário', 60, 7500]];
-  for (const [i, s] of starters.entries()) await q.exec('insert into services (shop_id, name, description, duration_min, price_cents, sort) values ($1,$2,$3,$4,$5,$6)', [sid, ...s, i]);
+  // serviços sugeridos do nicho (barbearia: corte, barba, corte e barba)
+  for (const [i, s] of niche.services.entries()) await q.exec('insert into services (shop_id, name, description, duration_min, price_cents, sort) values ($1,$2,$3,$4,$5,$6)', [sid, ...s, i]);
   await q.exec(`insert into saas_subscriptions (shop_id, plan_id, status, trial_ends_at) values ($1,$2,'trialing', $3::timestamptz + make_interval(days => $4))`, [sid, plan.id, clock.now().toISOString(), plan.trial_days]);
   await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id) values ($1,$2,'shop.provisioned','shop',$3)`, [sid, o.ownerId, sid]);
   return shop!;
@@ -164,7 +170,7 @@ export const cleanupAuth = (db: Db) => db.system(async (q) => {
 /** Resolve o tenant a partir da sessão + vínculo. O slug da URL só escolhe entre estabelecimentos aos quais o usuário pertence. */
 export async function contextFor(db: Db, user: User, slug: string): Promise<Ctx> {
   const row = await db.system((q) => q.one(`select ${SHOP_COLS.split(', ').map((c) => 's.' + c).join(', ')}, m.role, m.professional_id from shops s join memberships m on m.shop_id = s.id and m.user_id = $1 where s.slug = $2`, [user.id, slug]));
-  if (!row) throw notFound('Barbearia não encontrada.');
+  if (!row) throw notFound('Estabelecimento não encontrado.');
   const { role, professional_id, ...shop } = row;
   return { user, shop: shop as Shop, role, professionalId: professional_id };
 }
@@ -188,7 +194,7 @@ export async function grantStaffAccess(db: Db, ctx: Ctx, raw: unknown) {
   if (!pro) throw notFound('Profissional não encontrado.');
   const hash = await hashPassword(i.password);
   return db.system(async (q) => {
-    // Não vincula silenciosamente uma conta que já existe (ela é de outra pessoa/outra barbearia e a senha digitada seria ignorada).
+    // Não vincula silenciosamente uma conta que já existe (ela é de outra pessoa/outro estabelecimento e a senha digitada seria ignorada).
     // Convite com aceite pelo próprio dono da conta fica para a fase 2.
     if (await q.one('select 1 from users where email = $1', [i.email])) throw invalid('Esse e-mail já tem uma conta. Use outro e-mail para este acesso.');
     const u = await q.one('insert into users (email, name, password_hash) values ($1,$2,$3) returning id', [i.email, i.name, hash]);
@@ -202,4 +208,16 @@ export function fieldErrors(e: z.ZodError) {
   const out: Record<string, string> = {};
   for (const i of e.issues) { const k = String(i.path[0] ?? ''); if (k && !out[k]) out[k] = i.message; }
   return out;
+}
+
+/** Troca o nicho (só o vocabulário do painel e da página). Os serviços cadastrados não mudam. */
+export async function setNiche(db: Db, ctx: Ctx, raw: unknown) {
+  must(ctx, 'page.manage');
+  const niche = String(raw ?? '');
+  if (!isNiche(niche)) throw invalid('Escolha o tipo de negócio.');
+  if (niche === ctx.shop.niche) return;
+  await db.tenant(ctx.shop.id, async (q) => {
+    await q.exec('update shops set niche = $2 where id = $1', [ctx.shop.id, niche]);
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'shop.niche_updated','shop',$3,$4)`, [ctx.shop.id, ctx.user.id, ctx.shop.id, JSON.stringify({ from: ctx.shop.niche, to: niche })]);
+  });
 }

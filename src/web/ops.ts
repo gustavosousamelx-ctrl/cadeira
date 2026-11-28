@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { h, raw, ICON, Safe } from './html.ts';
 import type { Ctx } from '../domain/accounts.ts';
 import { can } from '../domain/accounts.ts';
-import { layout, dayLabel, chip, hoursEditor, initials } from './panel.ts';
+import { layout, dayLabel, chip, hoursEditor, initials, commissionExample, nicheForm } from './panel.ts';
+import { words } from '../domain/niches.ts';
 import { METHODS } from '../domain/sales.ts';
 import { PRESETS, resolveTheme } from '../domain/themes.ts';
 import { brl, fmtPhone, hhmm, toLocal, addDays, clock } from '../lib/core.ts';
 
 type F = { ok?: string; err?: string };
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const monthLabel = (m: string) => { const [y, mm] = m.split('-').map(Number); return `${MES[mm - 1][0].toUpperCase() + MES[mm - 1].slice(1)} de ${y}`; };
 const shiftMonth = (m: string, n: number) => { const [y, mm] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mm - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
@@ -38,7 +40,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
           <fieldset class="field"><legend>${b ? 'Adicionar serviço' : 'Serviços'}</legend>
             <div class="pick">${d.services.map((s) => h`<label><input type="checkbox" name="svc" value="${s.id}" data-price="${s.price_cents}"><span>${s.name}<small>${brl(s.price_cents)}</small></span></label>`)}</div></fieldset>
           <fieldset class="field"><legend>Produtos e outros</legend>
-            ${[0, 1].map((i) => h`<div class="prod"><label class="sr" for="pn${i}">Produto</label><input class="input" id="pn${i}" name="productName" placeholder="Ex.: pomada modeladora" maxlength="80"><div class="affix pre"><span>R$</span><label class="sr" for="pp${i}">Preço</label><input class="input" id="pp${i}" name="productPrice" inputmode="decimal" placeholder="0,00" data-money></div></div>`)}
+            ${[0, 1].map((i) => h`<div class="prod"><label class="sr" for="pn${i}">Produto</label><input class="input" id="pn${i}" name="productName" placeholder="Ex.: ${words(ctx.shop.niche).ph.product}" maxlength="80"><div class="affix pre"><span>R$</span><label class="sr" for="pp${i}">Preço</label><input class="input" id="pp${i}" name="productPrice" inputmode="decimal" placeholder="0,00" data-money></div></div>`)}
             <p class="hint">Produtos não geram comissão.</p></fieldset>
           <div class="field co-disc"><label for="ds">Desconto</label><div class="affix pre"><span>R$</span><input class="input" id="ds" name="discount" inputmode="decimal" placeholder="0,00" data-money></div></div>
         </section>
@@ -112,13 +114,14 @@ function bars(days: { day: string; v: number }[]) {
 /** Porcentagem efetiva do mês (a comissão é congelada em cada comanda; se a % mudou no meio do mês, mostra a média real). */
 const effPct = (p: any) => (p.services ? Math.round((p.commission / p.services) * 1000) / 10 : p.pct);
 /** Explicação com os números do próprio mês: o dono entende a regra olhando o caso dele. */
-function commissionExplainer(p: any, base: string) {
-  return h`<div class="explain"><b>Como funciona:</b> cada barbeiro fica com uma porcentagem do valor dos serviços que ele atendeu (com desconto já tirado). Produtos não entram.
-    ${p.services ? h`Exemplo deste mês: ${p.name.split(' ')[0]} atendeu ${brl(p.services)} em serviços com ${effPct(p)}%, então ${brl(p.commission)} são dele e ${brl(p.services - p.commission)} ficam na barbearia.` : ''}
+function commissionExplainer(p: any, base: string, w: ReturnType<typeof words>) {
+  return h`<div class="explain"><b>Como funciona:</b> cada ${w.pro} fica com uma porcentagem do valor dos serviços que ele atendeu (com desconto já tirado). Produtos não entram.
+    ${p.services ? h`Exemplo deste mês: ${p.name.split(' ')[0]} atendeu ${brl(p.services)} em serviços com ${effPct(p)}%, então ${brl(p.commission)} são dele e ${brl(p.services - p.commission)} ficam ${w.na}.` : ''}
     <a href="${base}/equipe">Mudar a porcentagem de cada um</a></div>`;
 }
 export function reportPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
   const base = `/app/s/${ctx.shop.slug}`;
+  const w = words(ctx.shop.niche);
   const rate = r.done + r.noshow ? Math.round((r.noshow / (r.done + r.noshow)) * 100) : 0;
   return layout(ctx, 'financeiro', 'Financeiro', h`
     <div class="agbar"><div class="segnav"><a href="?mes=${shiftMonth(r.month, -1)}" aria-label="Mês anterior">${ICON.left}</a><a href="?mes=${toLocal(clock.now(), ctx.shop.timezone).date.slice(0, 7)}">Este mês</a><a href="?mes=${shiftMonth(r.month, 1)}" aria-label="Próximo mês">${ICON.right}</a></div><b class="month">${monthLabel(r.month)}</b></div>
@@ -126,12 +129,12 @@ export function reportPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
       <div class="kpi hero"><span class="k">Faturamento (comandas pagas)</span><b>${brl(r.revenue)}</b><small>${r.salesN} ${r.salesN === 1 ? 'comanda' : 'comandas'} · ticket médio ${brl(r.ticket)}</small></div>
       <div class="kpi"><span class="k">Atendimentos</span><b>${r.done}</b><small>marcados como atendidos</small></div>
       <div class="kpi"><span class="k">Faltas</span><b>${r.noshow}</b><small>${rate}% dos horários do mês</small></div>
-      ${commissionsOn ? h`<div class="kpi"><span class="k">Comissões do mês</span><b>${brl(r.commissionTotal)}</b><small>parte dos barbeiros nos serviços</small></div>` : ''}
+      ${commissionsOn ? h`<div class="kpi"><span class="k">Comissões do mês</span><b>${brl(r.commissionTotal)}</b><small>parte dos ${w.pros} nos serviços</small></div>` : ''}
     </div>
     <section class="block"><div class="block-head"><h2>Faturamento por dia</h2></div>${r.revenue ? bars(r.days) : h`<p class="empty">Sem vendas registradas neste mês. As vendas entram aqui quando a comanda é fechada no caixa.</p>`}</section>
     <div class="cols">
       <section class="block"><h2>Comissões por profissional</h2>
-        ${commissionsOn ? (r.byPro.length ? h`${commissionExplainer(r.byPro[0], base)}<table class="mini comm"><thead><tr><th>Profissional</th><th class="r">Atendeu em serviços</th><th class="r">Para ele</th><th class="r">Para a barbearia</th></tr></thead><tbody>${r.byPro.map((p: any) => h`<tr><td><b>${p.name}</b><small class="muted">${effPct(p)}% · ${p.count} ${p.count === 1 ? 'comanda' : 'comandas'}</small></td><td class="r">${brl(p.services)}</td><td class="r"><b>${brl(p.commission)}</b></td><td class="r muted">${brl(p.services - p.commission)}</td></tr>`)}</tbody></table>` : h`<p class="empty">Sem comandas no mês. A comissão aparece aqui quando um atendimento é cobrado no caixa.</p>`)
+        ${commissionsOn ? (r.byPro.length ? h`${commissionExplainer(r.byPro[0], base, w)}<table class="mini comm"><thead><tr><th>Profissional</th><th class="r">Atendeu em serviços</th><th class="r">Para ele</th><th class="r">Para ${w.a}</th></tr></thead><tbody>${r.byPro.map((p: any) => h`<tr><td><b>${p.name}</b><small class="muted">${effPct(p)}% · ${p.count} ${p.count === 1 ? 'comanda' : 'comandas'}</small></td><td class="r">${brl(p.services)}</td><td class="r"><b>${brl(p.commission)}</b></td><td class="r muted">${brl(p.services - p.commission)}</td></tr>`)}</tbody></table>` : h`<p class="empty">Sem comandas no mês. A comissão aparece aqui quando um atendimento é cobrado no caixa.</p>`)
           : h`<div class="upsell"><p>O cálculo automático de comissões faz parte do plano Profissional.</p>${can(ctx, 'billing.manage') ? h`<a class="btn sm" href="${base}/assinatura">Ver planos</a>` : ''}</div>`}
       </section>
       <section class="block"><h2>Formas de pagamento</h2>${r.pays.length ? h`<ul class="barlist">${r.pays.map((p: any) => h`<li><span>${METHODS[p.method]}</span><i style="--w:${Math.round((p.v / Math.max(1, r.revenue)) * 100)}%"></i><b>${brl(p.v)}</b></li>`)}</ul>` : h`<p class="empty">—</p>`}
@@ -149,9 +152,9 @@ export function myCommissionsPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F
       <div class="kpi"><span class="k">Comandas</span><b>${me.count}</b><small>com você</small></div>
       <div class="kpi"><span class="k">Atendimentos</span><b>${r.done}</b><small>marcados como atendidos</small></div>
       <div class="kpi"><span class="k">Faltas</span><b>${r.noshow}</b><small>clientes que não vieram</small></div></div>
-      <div class="explain"><b>Como é calculado:</b> você fica com ${me.pct}% do valor de cada serviço que atende, depois de qualquer desconto. Um corte de R$ 45,00 dá ${brl(Math.round(4500 * me.pct / 100))} para você. Produtos vendidos não entram. A conta é feita quando a comanda é fechada no caixa.</div>
+      <div class="explain"><b>Como é calculado:</b> você fica com ${me.pct}% do valor de cada serviço que atende, depois de qualquer desconto. ${cap(words(ctx.shop.niche).example[0])} de ${brl(words(ctx.shop.niche).example[1])} dá ${brl(Math.round(words(ctx.shop.niche).example[1] * me.pct / 100))} para você. Produtos vendidos não entram. A conta é feita quando a comanda é fechada no caixa.</div>
       <section class="block"><h2>Por dia</h2>${me.services ? bars(r.days) : h`<p class="empty">Nenhuma comanda sua neste mês ainda.</p>`}</section>`
-    : h`<div class="upsell block"><p>O cálculo de comissões não está incluído no plano atual da barbearia.</p></div>`}`, f);
+    : h`<div class="upsell block"><p>O cálculo de comissões não está incluído no plano atual ${words(ctx.shop.niche).da}.</p></div>`}`, f);
 }
 
 /* ---------------- clientes ---------------- */
@@ -191,7 +194,7 @@ export function customerPage(ctx: Ctx, c: any, f: F) {
         <form method="post" action="${base}/clientes/${c.id}" class="block"><h2>Dados</h2>
           <div class="field"><label for="cn">Nome</label><input class="input" id="cn" name="name" value="${c.name}" required maxlength="80"></div>
           <div class="field"><label for="cp">WhatsApp</label><input class="input" id="cp" name="phone" value="${fmtPhone(c.phone)}" inputmode="tel" required></div>
-          <div class="field"><label for="cnt">Anotações</label><textarea class="input" id="cnt" name="notes" rows="4" maxlength="1000" placeholder="Ex.: prefere máquina 2 nas laterais">${c.notes}</textarea></div>
+          <div class="field"><label for="cnt">Anotações</label><textarea class="input" id="cnt" name="notes" rows="4" maxlength="1000" placeholder="Ex.: ${words(ctx.shop.niche).ph.note}">${c.notes}</textarea></div>
           <div class="row-btns"><button class="btn primary sm">Salvar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/55${c.phone}">WhatsApp</a></div>
         </form>
         ${can(ctx, 'customers.privacy') ? h`<section class="block"><h2>Privacidade (LGPD)</h2>
@@ -206,17 +209,18 @@ export function customerPage(ctx: Ctx, c: any, f: F) {
 /* ---------------- primeiros passos ---------------- */
 export const STEPS = ['Horários', 'Serviços', 'Equipe', 'Aparência', 'Publicar'];
 export function onboardingPage(ctx: Ctx, step: number, d: { done: boolean[]; hours: any[]; services: any[]; pros: any[]; url: string }, f: F) {
-  const base = `/app/s/${ctx.shop.slug}`, me = `${base}/comecar`;
+  const base = `/app/s/${ctx.shop.slug}`, me = `${base}/comecar`, w = words(ctx.shop.niche);
   const nextHidden = (n: number) => h`<input type="hidden" name="_next" value="${me}?passo=${n}">`;
   const stepper = h`<ol class="ob-steps">${STEPS.map((s, i) => h`<li class="${i + 1 === step ? 'on' : d.done[i] ? 'done' : ''}"><a href="${me}?passo=${i + 1}" ${i + 1 === step ? raw('aria-current="step"') : ''}><span class="n" aria-hidden="true">${d.done[i] && i + 1 !== step ? ICON.check : i + 1}</span><span class="lbl">${s}</span>${d.done[i] ? h`<span class="sr"> (feito)</span>` : ''}</a></li>`)}</ol>`;
   const nav = (back: number | null, next: Safe) => h`<div class="ob-nav">${back ? h`<a class="btn ghost" href="${me}?passo=${back}">${ICON.left} Voltar</a>` : h`<span></span>`}${next}</div>`;
   let body: Safe;
-  if (step === 1) body = h`<h2>Quando a barbearia abre?</h2><p class="lead">Os clientes só conseguem marcar dentro desse horário. Barbeiros com horário diferente você ajusta depois, em Equipe.</p>
+  if (step === 1) body = h`${nicheForm(`${base}/pagina/nicho`, ctx.shop.niche, `${me}?passo=1`)}
+    <h2>Quando ${w.a} abre?</h2><p class="lead">Os clientes só conseguem marcar dentro desse horário. ${w.Pros} com horário diferente você ajusta depois, em Equipe.</p>
     <form method="post" action="${base}/horarios" class="hours">${nextHidden(2)}${hoursEditor((wd) => d.hours.filter((x) => !x.professional_id && x.weekday === wd), 'Fechado')}
       ${nav(null, h`<button class="btn primary">Salvar e continuar ${ICON.right}</button>`)}</form>`;
-  else if (step === 2) body = h`<h2>O que você oferece e quanto custa?</h2><p class="lead">Já deixamos três serviços comuns. Ajuste nome, tempo e preço, ou adicione outros. Tudo é salvo ao continuar.</p>
+  else if (step === 2) body = h`<h2>O que você oferece e quanto custa?</h2><p class="lead">Já deixamos alguns serviços comuns. Ajuste nome, tempo e preço, ou adicione outros. Tudo é salvo ao continuar.</p>
     <details class="add"><summary class="btn">${ICON.plus} Adicionar outro serviço</summary><form method="post" action="${base}/servicos" class="block ob-svc">${nextHidden(2)}
-      <input class="input" name="name" placeholder="Ex.: Pigmentação" required aria-label="Nome do serviço novo"><input type="hidden" name="description" value="">
+      <input class="input" name="name" placeholder="Ex.: ${w.ph.service}" required aria-label="Nome do serviço novo"><input type="hidden" name="description" value="">
       <div class="affix"><input class="input" name="duration" type="number" min="5" max="480" step="5" value="30" aria-label="Duração do serviço novo"><span>min</span></div>
       <div class="affix pre"><span>R$</span><input class="input" name="price" inputmode="decimal" placeholder="0,00" required aria-label="Preço do serviço novo"></div>
       <button class="btn primary sm">Adicionar</button></form></details>
@@ -235,7 +239,7 @@ export function onboardingPage(ctx: Ctx, step: number, d: { done: boolean[]; hou
       <div class="field"><label for="on">Nome</label><input class="input" id="on" name="name" required maxlength="60"></div>
       <div class="field"><label for="ot">Especialidade</label><input class="input" id="ot" name="title" maxlength="60" placeholder="Opcional"></div>
       <div class="field"><label for="oc">Comissão</label><div class="affix"><input class="input" id="oc" name="commission" type="number" min="0" max="100" step="0.5" value="40" aria-describedby="och"><span>%</span></div></div>
-      <p class="hint span3" id="och">Comissão é a parte de cada serviço que fica com o barbeiro. Com 40%, um corte de R$ 45,00 dá R$ 18,00 para ele e R$ 27,00 para a barbearia. O sistema calcula sozinho no caixa.</p>
+      <p class="hint span3" id="och">Comissão é a parte de cada serviço que fica com o ${w.pro}. ${commissionExample(w)} O sistema calcula sozinho no caixa.</p>
       <div class="row-btns"><button class="btn sm">${ICON.plus} Adicionar profissional</button></div></form>
     ${nav(2, h`<a class="btn primary" href="${me}?passo=4">Continuar ${ICON.right}</a>`)}`;
   else if (step === 4) {
@@ -243,10 +247,10 @@ export function onboardingPage(ctx: Ctx, step: number, d: { done: boolean[]; hou
     body = h`<h2>Como sua página vai aparecer</h2><p class="lead">Escolha um estilo e uma cor. Todos ficam legíveis no celular do cliente.</p>
     <form method="post" action="${base}/pagina" class="form">${nextHidden(5)}
       ${['min_notice_min', 'max_days_ahead', 'cancel_until_min', 'slot_step_min'].map((k) => h`<input type="hidden" name="${k}" value="${(pol as any)[k]}">`)}<input type="hidden" name="instagram" value="${s.instagram}">
-      <div class="grid2"><div class="field"><label for="pn">Nome da barbearia</label><input class="input" id="pn" name="name" value="${s.name}" required></div>
-        <div class="field"><label for="pp">WhatsApp da barbearia</label><input class="input" id="pp" name="phone" value="${s.phone}" inputmode="tel" placeholder="(11) 98765-4321" autocomplete="tel"></div>
+      <div class="grid2"><div class="field"><label for="pn">Nome ${w.da}</label><input class="input" id="pn" name="name" value="${s.name}" required></div>
+        <div class="field"><label for="pp">WhatsApp ${w.da}</label><input class="input" id="pp" name="phone" value="${s.phone}" inputmode="tel" placeholder="(11) 98765-4321" autocomplete="tel"></div>
         <div class="field span2"><label for="pa">Endereço</label><input class="input" id="pa" name="address" value="${s.address}" maxlength="160"></div>
-        <div class="field span2"><label for="pd">Uma frase sobre a casa</label><input class="input" id="pd" name="description" value="${s.description}" maxlength="400" placeholder="Ex.: Corte clássico e barba com toalha quente desde 2015."></div></div>
+        <div class="field span2"><label for="pd">Uma frase sobre a casa</label><input class="input" id="pd" name="description" value="${s.description}" maxlength="400" placeholder="Ex.: ${w.ph.desc}"></div></div>
       <div class="presets">${Object.entries(PRESETS).map(([id, p]) => h`<fieldset class="preset ${tt.id === id ? 'on' : ''}"><legend><b>${p.label}</b><small>${p.note}</small></legend>
         <div class="swatches">${Object.entries(p.accents).map(([aid, a]) => h`<label class="sw" title="${a.label}"><input type="radio" name="theme" value="${id}:${aid}" ${tt.id === id && tt.accent === a.color ? 'checked' : ''} required><span style="background:${p.bg};border-color:${p.line}"><i style="background:${a.color}"></i><em style="color:${p.ink}">Aa</em></span><small>${a.label}</small></label>`)}</div></fieldset>`)}</div>
       ${nav(3, h`<button class="btn primary">Salvar e continuar ${ICON.right}</button>`)}</form>`;

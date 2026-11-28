@@ -1,6 +1,7 @@
 import { h, raw, doc, ICON, LOGO, Safe, flash } from './html.ts';
 import type { Ctx } from '../domain/accounts.ts';
-import { can, ROLE_LABEL } from '../domain/accounts.ts';
+import { can, roleLabel, type Role } from '../domain/accounts.ts';
+import { NICHES, NICHE, words } from '../domain/niches.ts';
 import { STATUS_LABEL, TRANSITIONS } from '../domain/booking.ts';
 import { PRESETS, resolveTheme } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, addDays, toLocal, clock } from '../lib/core.ts';
@@ -15,7 +16,7 @@ const real = (cents: number) => (cents / 100).toLocaleString('pt-BR', { minimumF
 
 type Flash = { ok?: string; err?: string };
 export function layout(ctx: Ctx, active: string, title: string, content: Safe, f: Flash = {}, actions: Safe | string = '') {
-  const base = `/app/s/${ctx.shop.slug}`;
+  const base = `/app/s/${ctx.shop.slug}`, w = words(ctx.shop.niche);
   const nav: [string, string, string, boolean][] = [
     ['hoje', 'Hoje', 'today', true], ['agenda', 'Agenda', 'agenda', true], ['novo', 'Novo horário', 'plus', true],
     ['lembretes', 'Lembretes', 'bell', true], ['caixa', 'Caixa', 'money', can(ctx, 'cash.view')], ['clientes', 'Clientes', 'users', can(ctx, 'customers.view')],
@@ -35,7 +36,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
   <div class="shell">
     <aside class="side">
       <a class="brand" href="/app">${LOGO}<span>${PLATFORM.name}</span></a>
-      <div class="shopbox"><b>${ctx.shop.name}</b><small>${ROLE_LABEL[ctx.role]} · ${ctx.user.name.split(' ')[0]}</small></div>
+      <div class="shopbox"><b>${ctx.shop.name}</b><small>${roleLabel(ctx.role, ctx.shop.niche)} · ${ctx.user.name.split(' ')[0]}</small></div>
       <nav class="nav" aria-label="Painel">${links}</nav>
       <div class="side-foot">
         <a href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">${ICON.ext}<span>Ver página pública</span></a>
@@ -46,7 +47,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
     <main class="main" id="conteudo">
       ${banner}
       <header class="pagehead"><h1>${title}</h1><div class="acts">${actions}</div></header>
-      ${flash(f.ok, f.err)}
+      ${f.ok === 'welcome' && !f.err ? h`<div class="flash ok" role="status">${w.Shop} ${w.criada}. Siga os passos abaixo para começar a receber agendamentos.</div>` : flash(f.ok, f.err)}
       ${content}
     </main>
     <nav class="mnav" aria-label="Atalhos">
@@ -275,7 +276,7 @@ export function remindersPage(ctx: Ctx, date: string, todayD: string, rows: any[
     <div class="segnav"><a href="?date=${todayD}" class="${date === todayD ? 'on' : ''}">Hoje</a><a href="?date=${tomorrow}" class="${date === tomorrow ? 'on' : ''}">Amanhã</a></div>
     <form method="get" class="datepick"><label class="sr" for="dt">Ir para data</label><input id="dt" type="date" name="date" value="${date}" min="${todayD}" class="input sm"><button class="btn sm">Ir</button></form></div>`;
   return layout(ctx, 'lembretes', 'Lembretes', h`${bar}
-    <p class="lead-hint">Mande na véspera, pelo WhatsApp da barbearia. A mensagem já leva o link para o cliente <b>confirmar presença</b>, <b>remarcar</b> ou <b>cancelar</b> e liberar o horário para outra pessoa.</p>
+    <p class="lead-hint">Mande na véspera, pelo WhatsApp ${words(ctx.shop.niche).da}. A mensagem já leva o link para o cliente <b>confirmar presença</b>, <b>remarcar</b> ou <b>cancelar</b> e liberar o horário para outra pessoa.</p>
     <div class="summary-line">
       <div><span class="k">${date === todayD ? 'Hoje' : date === tomorrow ? 'Amanhã' : shortDay(date)}</span><b>${rows.length} ${rows.length === 1 ? 'horário' : 'horários'}</b></div>
       <div><span class="k">Abertura solicitada</span><b>${sent}</b></div>
@@ -329,18 +330,18 @@ export function newBookingPage(ctx: Ctx, d: { services: any[]; pros: any[]; cust
 }
 
 /* ---------- Serviços ---------- */
-const svcFields = (x: any, id: string) => h`
-  <div class="field span2"><label for="sn-${id}">Nome</label><input class="input" id="sn-${id}" name="name" value="${x?.name ?? ''}" required maxlength="60" placeholder="Ex.: Pigmentação"></div>
+const svcFields = (x: any, id: string, ph = 'Pigmentação') => h`
+  <div class="field span2"><label for="sn-${id}">Nome</label><input class="input" id="sn-${id}" name="name" value="${x?.name ?? ''}" required maxlength="60" placeholder="Ex.: ${ph}"></div>
   <div class="field span2"><label for="sd-${id}">Descrição curta</label><input class="input" id="sd-${id}" name="description" value="${x?.description ?? ''}" maxlength="140" placeholder="Aparece embaixo do nome na página"></div>
   <div class="field"><label for="su-${id}">Duração</label><div class="affix"><input class="input" id="su-${id}" name="duration" type="number" min="5" max="480" step="5" value="${x?.duration_min ?? 30}" required><span>min</span></div></div>
   <div class="field"><label for="sp-${id}">Preço</label><div class="affix pre"><span>R$</span><input class="input" id="sp-${id}" name="price" inputmode="decimal" value="${x ? real(x.price_cents) : ''}" placeholder="0,00" required></div></div>`;
 export function servicesPage(ctx: Ctx, list: any[], f: Flash) {
-  const base = `/app/s/${ctx.shop.slug}/servicos`;
+  const base = `/app/s/${ctx.shop.slug}/servicos`, ph = words(ctx.shop.niche).ph.service;
   const active = list.filter((x) => x.active), archived = list.filter((x) => !x.active);
   const item = (x: any) => h`<li class="item ${x.active ? '' : 'off'}">
     <details>
       <summary><span class="who"><b>${x.name}</b><small>${x.description || 'Sem descrição'}</small></span><span class="meta">${x.duration_min} min</span><span class="money">${brl(x.price_cents)}</span><span class="edit">Editar</span></summary>
-      <form method="post" action="${base}/${x.id}" class="editor grid2">${svcFields(x, x.id)}
+      <form method="post" action="${base}/${x.id}" class="editor grid2">${svcFields(x, x.id, ph)}
         <div class="row-btns span2"><button class="btn primary sm">Salvar</button><button class="btn sm ghost" formaction="${base}/${x.id}/${x.active ? 'arquivar' : 'reativar'}" formnovalidate>${x.active ? 'Arquivar serviço' : 'Voltar a oferecer'}</button></div>
       </form>
     </details></li>`;
@@ -348,7 +349,7 @@ export function servicesPage(ctx: Ctx, list: any[], f: Flash) {
     <p class="lead">É esta lista que o cliente vê. Quando ele escolhe mais de um serviço, os tempos e valores somam na agenda.</p>
     <ul class="items">${active.map(item)}</ul>
     <details class="add"><summary class="btn">${ICON.plus} Adicionar serviço</summary>
-      <form method="post" action="${base}" class="block grid2">${svcFields(null, 'novo')}<div class="row-btns span2"><button class="btn primary sm">Adicionar</button></div></form></details>
+      <form method="post" action="${base}" class="block grid2">${svcFields(null, 'novo', ph)}<div class="row-btns span2"><button class="btn primary sm">Adicionar</button></div></form></details>
     ${archived.length ? h`<h2 class="sub">Arquivados</h2><p class="hint">Não aparecem para o cliente. O histórico das reservas continua.</p><ul class="items">${archived.map(item)}</ul>` : ''}`, f);
 }
 
@@ -379,14 +380,14 @@ export function summarize(rows: any[]) {
   return groups.length ? groups.map((g) => `${DOW3[g.from]}${g.to !== g.from ? '–' + DOW3[g.to] : ''} ${g.s}`).join(' · ') : 'Sem horário (folga)';
 }
 export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[]; plan: any }, f: Flash) {
-  const base = `/app/s/${ctx.shop.slug}/equipe`;
+  const base = `/app/s/${ctx.shop.slug}/equipe`, w = words(ctx.shop.niche);
   const shopDay = (wd: number) => fmtDay(d.hours.filter((x) => !x.professional_id && x.weekday === wd));
   const active = d.pros.filter((p) => p.active), inactive = d.pros.filter((p) => !p.active);
   const proFields = (p: any, id: string) => h`
     <div class="field span2"><label for="n-${id}">Nome</label><input class="input" id="n-${id}" name="name" value="${p?.name ?? ''}" required maxlength="60"></div>
-    <div class="field"><label for="t-${id}">Especialidade</label><input class="input" id="t-${id}" name="title" value="${p?.title ?? ''}" maxlength="60" placeholder="Ex.: degradê, barba"></div>
+    <div class="field"><label for="t-${id}">Especialidade</label><input class="input" id="t-${id}" name="title" value="${p?.title ?? ''}" maxlength="60" placeholder="Ex.: ${w.ph.title}"></div>
     <div class="field"><label for="c-${id}">Comissão</label><div class="affix"><input class="input" id="c-${id}" name="commission" type="number" min="0" max="100" step="0.5" value="${p?.commission_pct ?? 40}" aria-describedby="ch-${id}"><span>%</span></div></div>
-    <p class="hint span2" id="ch-${id}">Parte do valor de cada serviço que ele atende e que fica com ele. Com 40%, um corte de R$ 45,00 dá R$ 18,00 para ele e R$ 27,00 para a barbearia. Produtos vendidos não entram. Mudar a porcentagem vale só para as próximas comandas.</p>`;
+    <p class="hint span2" id="ch-${id}">Parte do valor de cada serviço que ele atende e que fica com ele. ${commissionExample(w)} Produtos vendidos não entram. Mudar a porcentagem vale só para as próximas comandas.</p>`;
   const item = (p: any) => { const own = d.hours.filter((x) => x.professional_id === p.id); return h`
     <li class="item ${p.active ? '' : 'off'}" id="p-${p.id}"><details>
       <summary style="--pc:${proColor(d.pros.filter((x) => x.active), p.id)}"><span class="ava pc">${initials(p.name)}</span><span class="who"><b>${p.name}</b><small>${p.title || 'Sem especialidade'} · ${own.length ? summarize(own) : 'Horário da casa'}</small></span><span class="meta">fica com ${p.commission_pct}% dos serviços</span><span class="edit">Editar</span></summary>
@@ -408,12 +409,12 @@ export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[
       <form method="post" action="${base}" class="block grid2">${proFields(null, 'novo')}<div class="row-btns span2"><button class="btn primary sm">Adicionar</button></div></form></details>
     ${inactive.length ? h`<h2 class="sub">Desativados</h2><ul class="items">${inactive.map(item)}</ul>` : ''}
     ${can(ctx, 'access.manage') ? h`<h2 class="sub">Acesso ao painel</h2>
-      <p class="hint">Barbeiro vê e atualiza só a própria agenda. Recepção vê a agenda de todos, sem mexer em preços e equipe. Gerente faz tudo, menos dar acessos.</p>
-      <ul class="items">${d.members.map((m) => h`<li class="item"><div class="static"><span class="ava">${initials(m.name)}</span><span class="who"><b>${m.name}</b><small>${m.email}</small></span><span class="meta">${ROLE_LABEL[m.role as keyof typeof ROLE_LABEL]}${m.pro_name && m.pro_name !== m.name ? ` · ${m.pro_name}` : ''}</span></div></li>`)}</ul>
+      <p class="hint">${w.Pro} vê e atualiza só a própria agenda. Recepção vê a agenda de todos, sem mexer em preços e equipe. Gerente faz tudo, menos dar acessos.</p>
+      <ul class="items">${d.members.map((m) => h`<li class="item"><div class="static"><span class="ava">${initials(m.name)}</span><span class="who"><b>${m.name}</b><small>${m.email}</small></span><span class="meta">${roleLabel(m.role as Role, ctx.shop.niche)}${m.pro_name && m.pro_name !== m.name ? ` · ${m.pro_name}` : ''}</span></div></li>`)}</ul>
       <details class="add"><summary class="btn">${ICON.plus} Dar acesso a alguém da equipe</summary><section class="block">
       <form method="post" action="${base}/acesso" class="grid3">
         <div class="field"><label for="ap">Profissional</label><select class="input" id="ap" name="professionalId">${d.pros.filter((p) => p.active).map((p) => h`<option value="${p.id}">${p.name}</option>`)}</select></div>
-        <div class="field"><label for="ar">Papel</label><select class="input" id="ar" name="role"><option value="barber">Barbeiro</option><option value="reception">Recepção</option><option value="manager">Gerente</option></select></div>
+        <div class="field"><label for="ar">Papel</label><select class="input" id="ar" name="role"><option value="barber">${w.Pro}</option><option value="reception">Recepção</option><option value="manager">Gerente</option></select></div>
         <div class="field"><label for="an">Nome</label><input class="input" id="an" name="name" required></div>
         <div class="field"><label for="ae">E-mail</label><input class="input" id="ae" name="email" type="email" required></div>
         <div class="field"><label for="aw">Senha provisória</label><input class="input" id="aw" name="password" type="text" minlength="8" required autocomplete="off"></div>
@@ -423,7 +424,7 @@ export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[
 
 /* ---------- Horários da casa e bloqueios ---------- */
 export function hoursPage(ctx: Ctx, d: { hours: any[]; off: any[]; pros: any[]; today: string }, f: Flash) {
-  const base = `/app/s/${ctx.shop.slug}/horarios`;
+  const base = `/app/s/${ctx.shop.slug}/horarios`, all = `${words(ctx.shop.niche).Shop} ${words(ctx.shop.niche).inteira}`;
   const tz = ctx.shop.timezone;
   return layout(ctx, 'horarios', 'Horários e bloqueios', h`
     <section class="block"><h2>Horário de funcionamento</h2>
@@ -434,7 +435,7 @@ export function hoursPage(ctx: Ctx, d: { hours: any[]; off: any[]; pros: any[]; 
       </form></section>
     <section class="block" id="bloqueio"><h2>Bloquear horário</h2>
       <form method="post" action="${base}/bloqueios" class="grid3">
-        <div class="field"><label for="bp">Quem</label><select class="input" id="bp" name="professionalId"><option value="">Barbearia inteira</option>${d.pros.map((p) => h`<option value="${p.id}">${p.name}</option>`)}</select></div>
+        <div class="field"><label for="bp">Quem</label><select class="input" id="bp" name="professionalId"><option value="">${all}</option>${d.pros.map((p) => h`<option value="${p.id}">${p.name}</option>`)}</select></div>
         <div class="field"><label for="bd">Dia</label><input class="input" type="date" id="bd" name="date" value="${d.today}" required></div>
         <div class="field"><label for="bs">Das (vazio = dia todo)</label><input class="input" type="time" id="bs" name="start"></div>
         <div class="field"><label for="be">Até</label><input class="input" type="time" id="be" name="end"></div>
@@ -442,14 +443,14 @@ export function hoursPage(ctx: Ctx, d: { hours: any[]; off: any[]; pros: any[]; 
         <div class="row-btns"><button class="btn sm">Bloquear</button></div>
       </form>
       <p class="hint">O bloqueio só impede novos agendamentos. Horários já marcados no período continuam na agenda.</p>
-      <ul class="rows">${d.off.length ? d.off.map((o) => { const a = toLocal(new Date(o.starts_at), tz), b = toLocal(new Date(o.ends_at), tz); return h`<li class="row"><span class="who"><b>${o.pro || 'Barbearia inteira'}</b><small>${dayLabel(a.date)} · ${a.date === b.date ? `${hhmm(a.minutes)}–${hhmm(b.minutes)}` : 'dia todo'}${o.reason ? ` · ${o.reason}` : ''}</small></span>
+      <ul class="rows">${d.off.length ? d.off.map((o) => { const a = toLocal(new Date(o.starts_at), tz), b = toLocal(new Date(o.ends_at), tz); return h`<li class="row"><span class="who"><b>${o.pro || all}</b><small>${dayLabel(a.date)} · ${a.date === b.date ? `${hhmm(a.minutes)}–${hhmm(b.minutes)}` : 'dia todo'}${o.reason ? ` · ${o.reason}` : ''}</small></span>
         <form method="post" action="${base}/bloqueios/${o.id}/remover"><button class="btn sm ghost">Remover</button></form></li>`; }) : h`<li class="empty">Nenhum bloqueio futuro.</li>`}</ul>
     </section>`, f);
 }
 
 /* ---------- Página pública ---------- */
 export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
-  const s = ctx.shop, t = resolveTheme(s.theme), pol = s.policy;
+  const s = ctx.shop, t = resolveTheme(s.theme), pol = s.policy, w = words(s.niche);
   return layout(ctx, 'pagina', 'Página pública', h`
     <section class="block publish ${s.published ? 'live' : ''}">
       <div><b>${s.published ? 'No ar' : 'Fora do ar'}</b><p class="hint">${s.published ? 'Clientes já conseguem agendar por este endereço:' : 'Publique quando serviços, equipe e horários estiverem certos. Endereço:'} <a href="/b/${s.slug}" target="_blank" rel="noopener">${publicUrl}</a></p></div>
@@ -460,14 +461,15 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
       <button class="btn sm">Salvar aviso</button>
       <p class="hint">Vai para o e-mail do proprietário e dos gerentes. Horários marcados no balcão não geram aviso.</p>
     </form>
+    ${nicheForm(`/app/s/${s.slug}/pagina/nicho`, s.niche)}
     <form method="post" action="/app/s/${s.slug}/pagina" class="form">
       <section class="block"><h2>Informações</h2>
         <div class="grid2">
           <div class="field"><label for="pn">Nome</label><input class="input" id="pn" name="name" value="${s.name}" required maxlength="60"></div>
-          <div class="field"><label for="pp">WhatsApp da barbearia</label><input class="input" id="pp" name="phone" value="${s.phone}" inputmode="tel" placeholder="(11) 98765-4321" autocomplete="tel"></div>
+          <div class="field"><label for="pp">WhatsApp ${w.da}</label><input class="input" id="pp" name="phone" value="${s.phone}" inputmode="tel" placeholder="(11) 98765-4321" autocomplete="tel"></div>
           <div class="field span2"><label for="pa">Endereço</label><input class="input" id="pa" name="address" value="${s.address}" maxlength="160"></div>
           <div class="field span2"><label for="pd">Descrição</label><textarea class="input" id="pd" name="description" maxlength="400" rows="3">${s.description}</textarea></div>
-          <div class="field"><label for="pi">Instagram</label><input class="input" id="pi" name="instagram" value="${s.instagram}" placeholder="@suabarbearia"></div>
+          <div class="field"><label for="pi">Instagram</label><input class="input" id="pi" name="instagram" value="${s.instagram}" placeholder="${w.ph.instagram}"></div>
         </div></section>
       <section class="block"><h2>Aparência</h2>
         <p class="hint">As combinações são testadas para manter o texto legível em qualquer celular.</p>
@@ -482,4 +484,18 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string) {
         </div></section>
       <div class="sticky-save"><button class="btn primary">Salvar página</button><a class="btn" href="/b/${s.slug}" target="_blank" rel="noopener">Pré-visualizar ${ICON.ext}</a></div>
     </form>`, f);
+}
+
+/** "Com 40%, um corte de R$ 45,00 dá R$ 18,00 para ele e R$ 27,00 para a barbearia." (exemplo do nicho) */
+export function commissionExample(w: ReturnType<typeof words>) {
+  const [what, cents] = w.example, mine = Math.round(cents * 0.4);
+  return `Com 40%, ${what} de ${brl(cents)} dá ${brl(mine)} para ele e ${brl(cents - mine)} para ${w.a}.`;
+}
+/** Tipo de negócio: muda as palavras do painel e da página. Os serviços cadastrados não mudam. */
+export function nicheForm(action: string, current: string, next?: string) {
+  return h`<form method="post" action="${action}" class="block niche-form">${next ? h`<input type="hidden" name="_next" value="${next}">` : ''}
+    <div class="field"><label for="ni">Tipo de negócio</label><select class="input" id="ni" name="niche" aria-describedby="ni-h">${NICHES.map((n) => h`<option value="${n}" ${n === current ? 'selected' : ''}>${NICHE[n].label}</option>`)}</select></div>
+    <button class="btn sm">Salvar tipo</button>
+    <p class="hint" id="ni-h">Muda as palavras do painel e da página (hoje, quem atende aparece como “${words(current).pro}”). Seus serviços e preços continuam como estão.</p>
+  </form>`;
 }

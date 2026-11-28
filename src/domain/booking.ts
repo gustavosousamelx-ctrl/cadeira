@@ -1,3 +1,4 @@
+import { words } from './niches.ts';
 import { z } from 'zod';
 import type { Db, Q } from '../db/db.ts';
 import type { Ctx, Shop } from './accounts.ts';
@@ -171,7 +172,7 @@ export async function changeStatus(db: Db, ctx: Ctx, bookingId: string, to: stri
     if ((to === 'completed' || to === 'no_show') && new Date(b.starts_at).getTime() > clock.now().getTime() + 30 * 60_000) throw invalid('Só dá para marcar como atendido ou falta a partir de 30 minutos antes do horário.');
     try {
       await q.exec('savepoint st');
-      await q.exec(`update bookings set status = $2, cancel_reason = $3, updated_at = now() where id = $1`, [b.id, to, to === 'cancelled' ? (note || 'Cancelado pela barbearia').slice(0, 140) : null]);
+      await q.exec(`update bookings set status = $2, cancel_reason = $3, updated_at = now() where id = $1`, [b.id, to, to === 'cancelled' ? (note || `Cancelado ${words(ctx.shop.niche).fem ? 'pela' : 'pelo'} ${words(ctx.shop.niche).shop}`).slice(0, 140) : null]);
       await q.exec('release savepoint st');
     } catch (e: any) {
       await q.exec('rollback to savepoint st');
@@ -206,7 +207,7 @@ export async function findByToken(db: Db, shop: Shop, token: string): Promise<an
     return { ...b, items, canCancel, canChange: canCancel, canConfirm: open && ahead > 0 && !b.client_confirmed_at };
   });
 }
-const lateMsg = (shop: Shop, what: string) => `${what} online vai até ${shop.policy.cancel_until_min >= 1440 ? Math.round(shop.policy.cancel_until_min / 1440) + ' dia(s)' : shop.policy.cancel_until_min / 60 + 'h'} antes. Fale com a barbearia.`;
+const lateMsg = (shop: Shop, what: string) => `${what} online vai até ${shop.policy.cancel_until_min >= 1440 ? Math.round(shop.policy.cancel_until_min / 1440) + ' dia(s)' : shop.policy.cancel_until_min / 60 + 'h'} antes. Fale com ${words(shop.niche).a}.`;
 export async function cancelByCustomer(db: Db, shop: Shop, token: string) {
   const b = await findByToken(db, shop, token);
   if (!b) throw notFound('Reserva não encontrada.');

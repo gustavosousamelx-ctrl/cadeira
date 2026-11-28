@@ -12,7 +12,7 @@ export interface Preset {
 const GF = 'https://fonts.googleapis.com/css2?display=swap&family=';
 export const PRESETS = {
   oficio: {
-    label: 'Ofício', note: 'Claro, letreiro condensado. Lembra fachada de barbearia de bairro.',
+    label: 'Ofício', note: 'Claro, letreiro condensado. Lembra fachada de comércio de bairro.',
     bg: '#F3F3F0', surface: '#FFFFFF', ink: '#15171B', muted: '#5F646C', line: '#E1E1DB',
     display: '"Big Shoulders Display", "Arial Narrow", sans-serif', displayWeight: 800, displayCase: 'uppercase',
     body: '"Instrument Sans", system-ui, sans-serif', fonts: GF + 'Big+Shoulders+Display:wght@800;900&family=Instrument+Sans:wght@400;500;600;700',

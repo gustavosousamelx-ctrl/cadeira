@@ -1,5 +1,6 @@
 import { h, doc, LOGO, Safe, flash, ICON, ASSET_V } from './html.ts';
-import { PLATFORM, brl } from '../lib/core.ts';
+import { PLATFORM, brl, normalizeSlug } from '../lib/core.ts';
+import { NICHES, NICHE, words, isNiche, type Niche } from '../domain/niches.ts';
 
 /* Site de vendas. Identidade em DESIGN.md: branco, preto quente, vermelho de cadeira de barbeiro;
    Bricolage Grotesque nos títulos e Geist no texto (as mesmas do painel). As imagens são recortes das telas reais
@@ -143,6 +144,12 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
         <details><summary>Tem fidelidade ou multa?</summary><p>Não. Se cancelar, o acesso continua até o fim do mês pago e seus dados ficam guardados se quiser voltar.</p></details>
         <details><summary>Os dados dos meus clientes são de quem?</summary><p>Da sua barbearia. Quando um cliente pedir, você exporta ou apaga os dados dele pelo painel, como prevê a LGPD.</p></details>
       </div>
+    </div></section>
+
+    <section class="niches"><div class="wrap">
+      <h2>Não é barbearia?</h2>
+      <p class="body">O ${PLATFORM.name} também atende salões de beleza, manicures e nail designers, clínicas de estética, estúdios de tatuagem e banho e tosa. A agenda, os lembretes e o caixa são os mesmos; mudam as palavras e os serviços sugeridos.</p>
+      <ul class="niche-links">${NICHES.filter((n) => n !== 'barbearia').map((n) => h`<li><a href="/${n}">${NICHE[n].label}${ICON.right}</a></li>`)}</ul>
     </div></section>
 
     <section class="closing"><div class="wrap closing-grid">
@@ -295,9 +302,10 @@ export function signupPage(o: { v?: Record<string, string>; errors?: Record<stri
   const err = (k: string) => e[k] ? h`<small class="ferr" id="${k}-err">${e[k]}</small>` : '';
   const inv = (k: string) => e[k] ? h`aria-invalid="true" aria-describedby="${k}-err"` : '';
   const planId = o.plan?.id ?? v.plano ?? '';
+  const niche: Niche = isNiche(v.niche) ? v.niche : 'barbearia', w = words(niche);
   return shell(`Criar conta · ${PLATFORM.name}`, h`<main class="auth"><form method="post" action="/criar-conta" class="auth-card wide-card" novalidate>
-    <h1>Criar minha barbearia</h1>
-    ${o.unavailable ? h`<p class="flash err" role="alert">O cadastro está pausado no momento. Novas barbearias estão indisponíveis.</p>` : h`<p class="lead">Leva dois minutos. Serviços e horários já vêm sugeridos para você ajustar.</p>`}
+    <h1>Criar ${w.minha}</h1>
+    ${o.unavailable ? h`<p class="flash err" role="alert">O cadastro está pausado no momento. Novas contas estão indisponíveis.</p>` : h`<p class="lead">Leva dois minutos. Serviços e horários já vêm sugeridos para você ajustar.</p>`}
     ${o.plan ? h`<p class="plan-picked">Plano escolhido: <b>${o.plan.name}</b></p>` : ''}
     ${planId ? h`<input type="hidden" name="plano" value="${planId}">` : ''}
     ${flash(undefined, o.error && !Object.keys(e).length ? o.error : undefined)}
@@ -306,11 +314,12 @@ export function signupPage(o: { v?: Record<string, string>; errors?: Record<stri
       <div class="field"><label for="em">E-mail</label><input class="input" id="em" name="email" type="email" autocomplete="email" required value="${v.email ?? ''}" ${inv('email')}>${err('email')}</div>
       <div class="field"><label for="pw">Senha</label><input class="input" id="pw" name="password" type="password" autocomplete="new-password" minlength="8" required ${inv('password')}><small class="hint">Pelo menos 8 caracteres.</small>${err('password')}</div>
     </fieldset>
-    <fieldset><legend>A barbearia</legend>
-      <div class="field"><label for="sn">Nome da barbearia</label><input class="input" id="sn" name="shopName" required value="${v.shopName ?? ''}" ${inv('shopName')}>${err('shopName')}</div>
-      <div class="field"><label for="shop-slug">Endereço da sua página</label><div class="slug"><span>${o.host}/b/</span><input class="input" id="shop-slug" name="slug" value="${v.slug ?? ''}" placeholder="sua-barbearia" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" ${inv('slug')}></div><small class="hint">Pode escrever com maiúscula ou colar o site, a gente ajusta. Se deixar em branco, usamos o nome.</small>${err('slug')}</div>
+    <fieldset><legend>O seu negócio</legend>
+      <div class="field"><label for="ni">Tipo de negócio</label><select class="input" id="ni" name="niche" ${inv('niche')}>${NICHES.map((n) => h`<option value="${n}" ${n === niche ? 'selected' : ''}>${NICHE[n].label}</option>`)}</select><small class="hint">Define as palavras do painel e os serviços sugeridos. Dá para trocar depois.</small>${err('niche')}</div>
+      <div class="field"><label for="sn">Nome ${w.da}</label><input class="input" id="sn" name="shopName" required value="${v.shopName ?? ''}" ${inv('shopName')}>${err('shopName')}</div>
+      <div class="field"><label for="shop-slug">Endereço da sua página</label><div class="slug"><span>${o.host}/b/</span><input class="input" id="shop-slug" name="slug" value="${v.slug ?? ''}" placeholder="${normalizeSlug(w.sua)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" ${inv('slug')}></div><small class="hint">Pode escrever com maiúscula ou colar o site, a gente ajusta. Se deixar em branco, usamos o nome.</small>${err('slug')}</div>
     </fieldset>
-    <button class="btn primary wide">Criar barbearia</button>
+    <button class="btn primary wide">Criar ${w.shop}</button>
     <p class="hint terms">Ao criar a conta você concorda com os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>. Não pedimos cartão para testar.</p>
     <p class="alt">Já tem conta? <a href="/entrar">Entrar</a></p>
   </form></main>`);
@@ -324,4 +333,62 @@ export function choosePage(shops: { slug: string; name: string; role: string }[]
 
 export function errorPage(status: number, message: string) {
   return shell(status === 404 ? 'Página não encontrada' : 'Algo deu errado', h`<main class="center-msg"><h1>${status === 404 ? 'Página não encontrada' : status === 403 ? 'Sem permissão' : 'Algo deu errado'}</h1><p>${message}</p><a class="btn" href="/">Voltar ao início</a></main>`);
+}
+
+/* ---------- páginas de cada nicho: mesmo layout do site, textos do nicho, serviços sugeridos reais ---------- */
+const LANDING: Record<Exclude<Niche, 'barbearia'>, { kicker: string; h1: string; lede: string; desc: string }> = {
+  salao: { kicker: 'Sistema para salão de beleza', h1: 'A agenda do salão sem troca de mensagem.',
+    lede: 'A cliente escolhe o serviço, a profissional e o horário pelo link. No balcão, você vê o dia de cada profissional, fecha a comanda e já sabe a comissão de cada uma.',
+    desc: 'Agenda online, lembretes por WhatsApp, caixa e comissão para salões de beleza. Sem taxa por agendamento.' },
+  unhas: { kicker: 'Sistema para manicure, nail designer e sobrancelha', h1: 'Sua agenda de unhas sem responder mensagem por mensagem.',
+    lede: 'A cliente marca pé e mão, alongamento ou sobrancelha pelo link, com o tempo certo de cada serviço. Na véspera, você manda o lembrete pelo seu WhatsApp com um toque.',
+    desc: 'Agenda online, lembretes por WhatsApp e caixa para manicures, nail designers e designers de sobrancelha.' },
+  estetica: { kicker: 'Sistema para clínica de estética', h1: 'A agenda da clínica organizada do primeiro ao último horário.',
+    lede: 'Cada esteticista com a própria agenda e escala. A cliente marca pelo link e recebe o lembrete na véspera pelo WhatsApp da clínica. No fim do dia, o caixa mostra quanto entrou em cada forma de pagamento.',
+    desc: 'Agenda online, lembretes por WhatsApp, caixa e comissão para clínicas de estética.' },
+  tatuagem: { kicker: 'Sistema para estúdio de tatuagem', h1: 'Sessões marcadas pelo link, com o tempo certo de cada uma.',
+    lede: 'Sessões curtas e longas na mesma agenda, cada tatuador com a sua. O cliente escolhe um horário livre, recebe o lembrete na véspera e pode remarcar pelo link.',
+    desc: 'Agenda online, lembretes por WhatsApp, caixa e comissão para estúdios de tatuagem.' },
+  pet: { kicker: 'Sistema para banho e tosa', h1: 'Banho e tosa com hora marcada pelo link.',
+    lede: 'O tutor escolhe o serviço e o horário pelo celular, sem baixar nada. Na véspera, você manda o lembrete pelo WhatsApp do pet shop. No balcão, fecha a comanda e já sabe a comissão de cada tosador.',
+    desc: 'Agenda online, lembretes por WhatsApp, caixa e comissão para banho e tosa.' },
+};
+export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
+  const L = LANDING[n], w = words(n), signup = `/criar-conta?nicho=${n}`;
+  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity);
+  const client = n === 'pet' ? 'O tutor' : 'O cliente';
+  return shell(`${PLATFORM.name} · ${L.kicker.toLowerCase()}`, h`
+  <main class="niche-page">
+    <section class="hero"><div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="kicker">${L.kicker}</p>
+        <h1>${L.h1}</h1>
+        <p class="lede">${L.lede}</p>
+        ${o.billingOpen === false ? launchNotice : ''}
+        <div class="cta"><a class="btn red lg" href="${signup}">Criar ${w.minha}</a><a class="btn line lg" href="/planos">Ver preços</a></div>
+        <ul class="promises">${Number.isFinite(fromPrice) ? h`<li>A partir de ${brl(fromPrice)}/mês</li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
+      </div>
+      <section class="nmenu" aria-labelledby="nmenu-h">
+        <h2 class="nmenu-h" id="nmenu-h">Serviços que já vêm sugeridos no cadastro</h2>
+        <ul>${w.services.map(([name, desc, min, cents]) => h`<li><span><b>${name}</b><small>${desc}</small></span><span class="nm-r"><b>${brl(cents)}</b><small>${min} min</small></span></li>`)}</ul>
+        <p class="nmenu-note">Exemplos para começar. Você muda nome, tempo e preço antes de publicar.</p>
+      </section>
+    </div></section>
+
+    <section class="plain"><div class="wrap">
+      <h2>O que você usa no dia a dia.</h2>
+      <div class="plain-grid">
+        <div><h3>Agenda de cada ${w.pro}</h3><p>Cada ${w.pro} tem a própria coluna, escala e pausas. Quem chega sem marcar entra no próximo horário livre.</p></div>
+        <div><h3>Link de agendamento</h3><p>${client} escolhe serviço, ${w.pro} e horário no navegador do celular. Mais de um serviço soma tempo e valor.</p></div>
+        <div><h3>Lembrete pelo WhatsApp</h3><p>Na véspera, um toque abre o WhatsApp ${w.da} com a mensagem e o link para confirmar, remarcar ou cancelar.</p></div>
+        <div><h3>Caixa e comissão</h3><p>Fecha a comanda em Pix, dinheiro ou cartão. A comissão de cada ${w.pro} sai calculada a cada comanda.</p></div>
+      </div>
+    </div></section>
+
+    <section class="closing"><div class="wrap closing-grid">
+      <h2>Monte hoje a agenda de amanhã.</h2>
+      <div><p>Crie a conta, confira os serviços e horários que já vêm sugeridos e publique a página quando estiver do seu jeito.</p>
+      <a class="btn white lg" href="${signup}">Criar ${w.minha}</a></div>
+    </div></section>
+  </main>`, { desc: L.desc + ' Teste grátis.', user: o.user });
 }
