@@ -109,7 +109,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (e instanceof Blocked) return c.html(billingView.blockedPage(e.ctx, !!prov), 402);
     if (e instanceof AppError) {
       const back = c.req.header('referer');
-      if (c.req.method === 'POST' && back && c.req.path.startsWith('/app/')) { try { const u = new URL(back); if (u.host === c.req.header('host')) return go(c as C, u.pathname + u.search, { err: e.message }); } catch { /* segue */ } }
+      if (c.req.method === 'POST' && back && (c.req.path.startsWith('/app/') || (c.req.path.startsWith('/admin/') && !!c.get('user')?.is_platform_admin))) { try { const u = new URL(back); if (u.host === c.req.header('host')) return go(c as C, u.pathname + u.search, { err: e.message }); } catch { /* segue */ } }
       return c.html(site.errorPage(e.status, e.message), e.status as any);
     }
     console.error(e);

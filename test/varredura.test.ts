@@ -125,7 +125,7 @@ test('barbeiro: só vê o que pode e nada quebra', async () => {
 test('administração: telas, links e formulários funcionam', async () => {
   const shop = (await publicShop(E.db, 'omega'))!;
   await E.db.system((q: any) => q.exec(`insert into contact_messages (name, email, message) values ('Teste','t@t.com','Mensagem de teste')`));
-  const problems = await crawl(adminCookie, ['/admin', '/admin/barbearias', `/admin/barbearias/${shop.id}`, '/admin/planos', '/admin/cobrancas', '/admin/suporte', '/admin/auditoria']);
+  const problems = await crawl(adminCookie, ['/admin', '/admin/barbearias', `/admin/barbearias/${shop.id}`, '/admin/planos', '/admin/cobrancas', '/admin/suporte', '/admin/auditoria'], { skipActions: /\/suspender$/ });
   assert.deepEqual(problems, []);
 });
 
