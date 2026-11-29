@@ -382,7 +382,7 @@ export function summarize(rows: any[]) {
   for (const [wd, s] of per) { const g = groups.at(-1); if (g && g.s === s && WEEK.indexOf(wd) === WEEK.indexOf(g.to) + 1) g.to = wd; else groups.push({ from: wd, to: wd, s }); }
   return groups.length ? groups.map((g) => `${DOW3[g.from]}${g.to !== g.from ? '–' + DOW3[g.to] : ''} ${g.s}`).join(' · ') : 'Sem horário (folga)';
 }
-export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[]; plan: any }, f: Flash) {
+export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[]; plan: any; photos?: Record<string, number> }, f: Flash) {
   const base = `/app/s/${ctx.shop.slug}/equipe`, w = words(ctx.shop.niche);
   const shopDay = (wd: number) => fmtDay(d.hours.filter((x) => !x.professional_id && x.weekday === wd));
   const active = d.pros.filter((p) => p.active), inactive = d.pros.filter((p) => !p.active);
@@ -393,11 +393,19 @@ export function teamPage(ctx: Ctx, d: { pros: any[]; hours: any[]; members: any[
     <p class="hint span2" id="ch-${id}">Parte do valor de cada serviço que ele atende e que fica com ele. ${commissionExample(w)} Produtos vendidos não entram. Mudar a porcentagem vale só para as próximas comandas.</p>`;
   const item = (p: any) => { const own = d.hours.filter((x) => x.professional_id === p.id); return h`
     <li class="item ${p.active ? '' : 'off'}" id="p-${p.id}"><details>
-      <summary style="--pc:${proColor(d.pros.filter((x) => x.active), p.id)}"><span class="ava pc">${initials(p.name)}</span><span class="who"><b>${p.name}</b><small>${p.title || 'Sem especialidade'} · ${own.length ? summarize(own) : 'Horário da casa'}</small></span><span class="meta">fica com ${p.commission_pct}% dos serviços</span><span class="edit">Editar</span></summary>
+      <summary style="--pc:${proColor(d.pros.filter((x) => x.active), p.id)}">${d.photos?.[p.id] ? h`<span class="ava pc photo"><img src="/b/${ctx.shop.slug}/foto/${p.id}?v=${d.photos[p.id]}" alt=""></span>` : h`<span class="ava pc">${initials(p.name)}</span>`}<span class="who"><b>${p.name}</b><small>${p.title || 'Sem especialidade'} · ${own.length ? summarize(own) : 'Horário da casa'}</small></span><span class="meta">fica com ${p.commission_pct}% dos serviços</span><span class="edit">Editar</span></summary>
       <div class="editor">
         <form method="post" action="${base}/${p.id}" class="grid2">${proFields(p, p.id)}
           <div class="row-btns span2"><button class="btn primary sm">Salvar</button><button class="btn sm ghost" formaction="${base}/${p.id}/${p.active ? 'desativar' : 'ativar'}" formnovalidate>${p.active ? 'Desativar' : 'Reativar'}</button></div>
         </form>
+        <div class="pro-photo">
+          <form method="post" action="${base}/${p.id}/foto" enctype="multipart/form-data" class="img-form">
+            <div class="field"><label for="ph-${p.id}">Foto</label><input class="input" id="ph-${p.id}" type="file" name="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="phh-${p.id}"></div>
+            <p class="hint" id="phh-${p.id}">Aparece na página de agendamento, na hora de escolher com quem. Quadrada, JPG, PNG ou WebP, até 150 KB.</p>
+            <div class="row-btns"><button class="btn sm">${d.photos?.[p.id] ? 'Trocar foto' : 'Enviar foto'}</button></div>
+          </form>
+          ${d.photos?.[p.id] ? h`<form method="post" action="${base}/${p.id}/foto/remover"><button class="btn sm ghost">Remover foto</button></form>` : ''}
+        </div>
         <form method="post" action="${base}/${p.id}/escala" class="hours">
           <h3>Escala</h3>
           <label class="inline"><input type="checkbox" name="useShop" value="1" ${own.length ? '' : 'checked'}> Seguir o horário da casa</label>

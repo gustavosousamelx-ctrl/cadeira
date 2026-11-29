@@ -58,3 +58,43 @@ export async function loadImage(db: Db, shopId: string, kind: ImageKind) {
   const r = await db.tenant(shopId, (q) => q.one('select mime, bytes, extract(epoch from updated_at)::bigint v from shop_images where kind = $1', [kind]));
   return r ? { mime: r.mime as string, bytes: r.bytes as Uint8Array, v: Number(r.v) } : null;
 }
+
+/* ---------- foto de cada profissional (tabela professional_photos) ---------- */
+export const PHOTO_MAX = 150 * 1024;
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+export async function saveProPhoto(db: Db, ctx: Ctx, proId: string, file: unknown) {
+  must(ctx, 'team.manage');
+  if (!isUuid(proId)) throw invalid('Profissional não encontrado.');
+  if (!(file instanceof File) || file.size === 0) throw invalid('Escolha a foto do profissional.');
+  if (file.size > PHOTO_MAX) throw invalid(`A foto pode ter até ${PHOTO_MAX / 1024} KB e este arquivo tem ${Math.ceil(file.size / 1024)} KB. Diminua a foto e tente de novo.`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = sniffImage(bytes);
+  if (!mime) throw invalid('Use uma foto em JPG, PNG ou WebP.');
+  await db.tenant(ctx.shop.id, async (q) => {
+    // o profissional precisa ser deste estabelecimento (a RLS já esconde os dos outros)
+    if (!(await q.one('select 1 from professionals where id = $1', [proId]))) throw invalid('Profissional não encontrado.');
+    await q.exec(`insert into professional_photos (professional_id, shop_id, mime, bytes, updated_at) values ($1,$2,$3,$4,now())
+      on conflict (professional_id) do update set mime = excluded.mime, bytes = excluded.bytes, updated_at = now()`, [proId, ctx.shop.id, mime, bytes]);
+    await audit(q, ctx, 'team.photo_updated', { professional_id: proId, mime, size: bytes.length });
+  });
+}
+
+export async function removeProPhoto(db: Db, ctx: Ctx, proId: string) {
+  must(ctx, 'team.manage');
+  if (!isUuid(proId)) return;
+  await db.tenant(ctx.shop.id, async (q) => {
+    if (await q.exec('delete from professional_photos where professional_id = $1', [proId])) await audit(q, ctx, 'team.photo_removed', { professional_id: proId });
+  });
+}
+
+/** Versão da foto de cada profissional (id → segundos do updated_at), para o ?v= da URL. */
+export async function proPhotoVersions(db: Db, shopId: string): Promise<Record<string, number>> {
+  const rows = await db.tenant(shopId, (q) => q.all('select professional_id id, extract(epoch from updated_at)::bigint v from professional_photos'));
+  return Object.fromEntries(rows.map((r) => [r.id, Number(r.v)]));
+}
+
+export async function loadProPhoto(db: Db, shopId: string, proId: string) {
+  const r = await db.tenant(shopId, (q) => q.one('select mime, bytes, extract(epoch from updated_at)::bigint v from professional_photos ph join professionals p on p.id = ph.professional_id where ph.professional_id = $1 and p.active', [proId]));
+  return r ? { mime: r.mime as string, bytes: r.bytes as Uint8Array, v: Number(r.v) } : null;
+}

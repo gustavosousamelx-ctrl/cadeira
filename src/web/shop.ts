@@ -125,7 +125,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
     body = h`<h2>Com quem?</h2>
       <ul class="pros">
         <li><a class="pro" href="${base + qs({ s: sel.s, p: 'any' })}"><span class="av any">${ICON.team}</span><span><b>Quem estiver livre</b><small>Mostra mais horários</small></span>${ICON.right}</a></li>
-        ${d.pros.map((p) => h`<li><a class="pro" href="${base + qs({ s: sel.s, p: p.id })}"><span class="av">${initials(p.name)}</span><span><b>${p.name}</b>${p.title ? h`<small>${p.title}</small>` : ''}</span>${ICON.right}</a></li>`)}
+        ${d.pros.map((p) => h`<li><a class="pro" href="${base + qs({ s: sel.s, p: p.id })}">${p.photo_v ? h`<span class="av photo"><img src="/b/${d.shop.slug}/foto/${p.id}?v=${p.photo_v}" alt="" width="88" height="88" loading="lazy"></span>` : h`<span class="av">${initials(p.name)}</span>`}<span><b>${p.name}</b>${p.title ? h`<small>${p.title}</small>` : ''}</span>${ICON.right}</a></li>`)}
       </ul>`;
   } else if (!sel.t || extra.slots) {
     step = 3;

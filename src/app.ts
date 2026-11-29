@@ -29,7 +29,7 @@ import { providerFromEnv } from './billing/providers.ts';
 import { entitlement, loadSub, startCheckout, changePlan, cancelSubscription, resumeSubscription, handleWebhook, reconcile, paymentsOf, activePlans, type Entitlement } from './billing/billing.ts';
 import * as admin from './domain/admin.ts';
 import * as ops from './web/ops.ts';
-import { saveImage, removeImage, imageVersions, loadImage, kindFromPath } from './domain/images.ts';
+import { saveImage, removeImage, imageVersions, loadImage, kindFromPath, saveProPhoto, removeProPhoto, proPhotoVersions, loadProPhoto, isUuid } from './domain/images.ts';
 import { checkoutData, createSale, voidSale, cashDay, closeCash, monthReport, planHas } from './domain/sales.ts';
 import { listCustomers, customerDetail, saveCustomer, exportCustomer, anonymizeCustomer } from './domain/customers.ts';
 
@@ -47,7 +47,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // exceção: o envio do logo e da capa (até 600 KB a foto, mais a moldura do multipart)
   const smallBody = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.text('Requisição grande demais.', 413) });
   const imageBody = bodyLimit({ maxSize: 700 * 1024, onError: (c) => c.text('Foto grande demais. Diminua a foto e tente de novo.', 413) });
-  app.use('*', (c, next) => (c.req.method === 'POST' && /^\/app\/s\/[^/]+\/pagina\/imagem$/.test(c.req.path) ? imageBody : smallBody)(c, next));
+  app.use('*', (c, next) => (c.req.method === 'POST' && /^\/app\/s\/[^/]+\/(pagina\/imagem|equipe\/[^/]+\/foto)$/.test(c.req.path) ? imageBody : smallBody)(c, next));
   if (opts.staticRoot) app.use('/static/*', serveStatic({ root: opts.staticRoot, rewriteRequestPath: (p) => p.replace(/^\/static/, ''), onFound: (_p, c) => {
     // CSS e JS levam ?v= (muda a cada publicação): podem ficar em cache por um ano. Imagens, um dia.
     c.header('Cache-Control', c.req.query('v') ? 'public, max-age=31536000, immutable' : /\.(jpg|png|webp|svg)$/.test(c.req.path) ? 'public, max-age=86400' : 'public, max-age=300');
@@ -353,13 +353,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const [pros, hours] = [await listPros(db, ctx.shop.id), await getHours(db, ctx.shop.id)];
     const members = can(ctx, 'access.manage') ? await db.system((q) => q.all('select u.name, u.email, m.role, p.name pro_name from memberships m join users u on u.id = m.user_id left join professionals p on p.id = m.professional_id where m.shop_id = $1 order by m.created_at', [ctx.shop.id])) : [];
     const plan = await db.system((q) => q.one('select p.name, p.max_professionals from saas_subscriptions s join plans p on p.id = s.plan_id where s.shop_id = $1', [ctx.shop.id]));
-    return c.html(panel.teamPage(ctx, { pros, hours, members, plan }, takeFlash(c)));
+    return c.html(panel.teamPage(ctx, { pros, hours, members, plan, photos: await proPhotoVersions(db, ctx.shop.id) }, takeFlash(c)));
   });
   app.post(P('/equipe'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await savePro(db, ctx, null, f); return go(c, nx(ctx, f, `/app/s/${ctx.shop.slug}/equipe`), { ok: 'created' }); });
   app.post(P('/equipe/acesso'), async (c) => { const ctx = await ctxOf(c); await grantStaffAccess(db, ctx, await form(c)); return go(c, `/app/s/${ctx.shop.slug}/equipe`, { ok: 'access' }); });
   app.post(P('/equipe/:id'), async (c) => { const ctx = await ctxOf(c); await savePro(db, ctx, c.req.param('id')!, await form(c)); return go(c, `/app/s/${ctx.shop.slug}/equipe`, { ok: 'saved' }); });
   app.post(P('/equipe/:id/desativar'), async (c) => { const ctx = await ctxOf(c); await setProActive(db, ctx, c.req.param('id')!, false); return go(c, `/app/s/${ctx.shop.slug}/equipe`, { ok: 'saved' }); });
   app.post(P('/equipe/:id/ativar'), async (c) => { const ctx = await ctxOf(c); await setProActive(db, ctx, c.req.param('id')!, true); return go(c, `/app/s/${ctx.shop.slug}/equipe`, { ok: 'saved' }); });
+  // foto do profissional: multipart, tipo conferido pelos bytes (mesmo filtro de origem de todo POST)
+  app.post(P('/equipe/:id/foto'), async (c) => {
+    const ctx = await ctxOf(c); must(ctx, 'team.manage');
+    const b = await c.req.parseBody(), id = c.req.param('id')!;
+    await saveProPhoto(db, ctx, id, b.file);
+    return go(c, `/app/s/${ctx.shop.slug}/equipe#p-${id}`, { ok: 'saved' });
+  });
+  app.post(P('/equipe/:id/foto/remover'), async (c) => { const ctx = await ctxOf(c), id = c.req.param('id')!; await removeProPhoto(db, ctx, id); return go(c, `/app/s/${ctx.shop.slug}/equipe#p-${id}`, { ok: 'saved' }); });
   app.post(P('/equipe/:id/escala'), async (c) => {
     const ctx = await ctxOf(c), f = await form(c), id = c.req.param('id')!;
     await saveHours(db, ctx, id, hoursFromForm(f), f.useShop === '1');
@@ -416,7 +424,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
     const [services, pros, hours] = await db.tenant(shop.id, async (q) => [
       await q.all('select id, name, description, duration_min, price_cents from services where active order by sort, name'),
-      await q.all('select id, name, title from professionals where active order by sort, name'),
+      await q.all('select p.id, p.name, p.title, extract(epoch from ph.updated_at)::bigint photo_v from professionals p left join professional_photos ph on ph.professional_id = p.id where p.active order by p.sort, p.name'),
       await q.all('select professional_id, weekday, start_min, end_min from working_hours order by weekday, start_min'),
     ]);
     const ent = entitlement(await loadSub(db, shop.id), shop.is_demo);
@@ -464,6 +472,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // logo e capa da página: só de estabelecimento publicado (ou da demonstração), como a própria página.
   // Antes de publicar, a equipe ainda vê (para a pré-visualização), mas sem cache compartilhado.
+  // foto de cada profissional: mesmas regras de acesso e cache do logo e da capa
+  app.get('/b/:slug/foto/:id', async (c) => {
+    const id = c.req.param('id'), shop = isUuid(id) && await publicShop(db, c.req.param('slug'));
+    if (!shop) throw notFound('Foto não encontrada.');
+    const open = shop.published || shop.is_demo;
+    if (!open) {
+      const u = c.get('user');
+      const member = u && (await db.system((q) => q.one('select 1 from memberships where shop_id = $1 and user_id = $2', [shop.id, u.id])));
+      if (!member) throw notFound('Foto não encontrada.');
+    }
+    const img = await loadProPhoto(db, shop.id, id);
+    if (!img) throw notFound('Foto não encontrada.');
+    const fresh = c.req.query('v') === String(img.v);
+    return c.body(img.bytes as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': img.mime, 'Content-Length': String(img.bytes.length), 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline',
+      'Cache-Control': !open ? 'private, no-store' : fresh ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+    });
+  });
   app.get('/b/:slug/img/:kind', async (c) => {
     const kind = kindFromPath(c.req.param('kind'));
     const shop = kind && await publicShop(db, c.req.param('slug'));
