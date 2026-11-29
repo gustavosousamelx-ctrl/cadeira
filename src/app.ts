@@ -775,6 +775,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/admin', async (c) => c.html(adminView.overview(c.get('user')!, await admin.metrics(db), takeFlash(c))));
   app.get('/admin/barbearias', async (c) => { const q = { q: c.req.query('q') || '', status: c.req.query('status') || '' }; return c.html(adminView.shopsPage(c.get('user')!, await admin.listShops(db, q), q, takeFlash(c))); });
   app.get('/admin/barbearias/:id', async (c) => c.html(adminView.shopPage(c.get('user')!, await admin.shopDetail(db, c.req.param('id')), takeFlash(c))));
+  app.post('/admin/barbearias/:id/senha', async (c) => {
+    const f = await form(c), id = c.req.param('id');
+    const r = await admin.setTemporaryPassword(db, c.get('user')!, id, f.user);
+    const shop = (await admin.shopDetail(db, id)).shop;
+    c.header('Cache-Control', 'no-store');
+    return c.html(adminView.newPasswordPage(c.get('user')!, shop, r, abs(c, '/entrar')));
+  });
   app.post('/admin/barbearias/:id/estender', async (c) => { const f = await form(c); await admin.extendTrial(db, c.get('user')!, c.req.param('id'), Number(f.days)); return adminGo(c, `/admin/barbearias/${c.req.param('id')}`, { ok: 'saved' }); });
   app.get('/admin/planos', async (c) => c.html(adminView.plansPage(c.get('user')!, await admin.allPlans(db), await admin.getSettings(db), takeFlash(c))));
   app.post('/admin/planos/:id', async (c) => { await admin.savePlan(db, c.get('user')!, c.req.param('id'), await form(c)); return adminGo(c, '/admin/planos', { ok: 'saved' }); });

@@ -665,3 +665,6 @@ button.slot:hover{border-color:var(--brand);color:var(--brand)}
 /* Agenda: horário de término embaixo do início */
 .ag-list .t{display:grid;line-height:1.15}
 .ag-list .t small{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}
+
+/* admin: senha nova */
+.pw code{display:inline-block;font-size:26px;font-weight:700;letter-spacing:.06em;padding:10px 14px;border-radius:10px;background:var(--canvas);border:1px dashed var(--line2);user-select:all}

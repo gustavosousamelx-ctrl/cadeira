@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
 import type { User } from './accounts.ts';
-import { forbidden, invalid, notFound, clock } from '../lib/core.ts';
+import { forbidden, invalid, notFound, clock, hashPassword } from '../lib/core.ts';
+import { randomInt } from 'node:crypto';
 import { parseMoney } from './catalog.ts';
 
 /** Área do administrador da plataforma. Acesso só para usuários com is_platform_admin (verificado no servidor). */
@@ -53,7 +54,8 @@ export async function shopDetail(db: Db, id: string) {
   const counts = await db.tenant(id, (q) => q.one(`select (select count(*) from professionals where active)::int pros, (select count(*) from services where active)::int services,
     (select count(*) from bookings where created_at > now() - interval '30 days')::int bookings30, (select count(*) from customers)::int customers`));
   const owner = await db.system((q) => q.one(`select u.name, u.email from memberships m join users u on u.id = m.user_id where m.shop_id = $1 and m.role = 'owner' limit 1`, [id]));
-  return { shop, sub, payments, counts, owner };
+  const members = await db.system((q) => q.all(`select u.id, u.name, u.email, m.role, u.is_platform_admin from memberships m join users u on u.id = m.user_id where m.shop_id = $1 order by (m.role = 'owner') desc, m.created_at`, [id]));
+  return { shop, sub, payments, counts, owner, members };
 }
 
 const planSchema = z.object({
@@ -104,3 +106,25 @@ export const allPlans = (db: Db) => db.system((q) => q.all('select * from plans 
 // o segredo dos links nunca sai do servidor: só as configurações numéricas aparecem no admin
 export async function getSettings(db: Db) { const r = await db.system((q) => q.all(`select key, value from platform_settings where key in ('grace_days','renew_days_before')`)); return Object.fromEntries(r.map((x) => [x.key, Number(x.value)])); }
 export { forbidden };
+
+/**
+ * Senha nova para quem esqueceu (o site ainda não manda e-mail). O sistema sorteia a senha, mostra uma vez ao
+ * administrador para ele repassar e derruba as sessões abertas dessa pessoa. Não vale para outro administrador.
+ */
+export async function setTemporaryPassword(db: Db, admin: User, shopId: string, userId: unknown) {
+  mustAdmin(admin);
+  if (!z.string().uuid().safeParse(shopId).success || !z.string().uuid().safeParse(userId).success) throw notFound();
+  const ABC = 'abcdefghjkmnpqrstuvwxyz', NUM = '23456789';
+  const pick = (s: string, n: number) => Array.from({ length: n }, () => s[randomInt(s.length)]).join('');
+  const password = `${pick(ABC, 4)}-${pick(NUM, 4)}-${pick(ABC, 4)}`;
+  const hash = await hashPassword(password);
+  return db.system(async (q) => {
+    const m = await q.one(`select u.id, u.name, u.email, u.is_platform_admin from memberships m join users u on u.id = m.user_id where m.shop_id = $1 and u.id = $2`, [shopId, userId]);
+    if (!m) throw notFound();
+    if (m.is_platform_admin && m.id !== admin.id) throw forbidden('Não dá para trocar a senha de outro administrador por aqui.');
+    await q.exec('update users set password_hash = $2 where id = $1', [m.id, hash]);
+    await q.exec('delete from sessions where user_id = $1', [m.id]);
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id) values ($1,$2,'admin.password_set','user',$3)`, [shopId, admin.id, m.id]);
+    return { name: m.name as string, email: m.email as string, password };
+  });
+}

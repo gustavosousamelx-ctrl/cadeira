@@ -61,7 +61,30 @@ export function shopPage(u: User, d: any, f: any) {
         <dt>Profissionais ativos</dt><dd>${d.counts.pros}</dd><dt>Serviços ativos</dt><dd>${d.counts.services}</dd><dt>Agendamentos (30 dias)</dt><dd>${d.counts.bookings30}</dd><dt>Clientes cadastrados</dt><dd>${d.counts.customers}</dd><dt>Criada em</dt><dd>${day(d.shop.created_at)}</dd></dl>
         <p class="hint">Dados pessoais dos clientes do negócio não aparecem aqui.</p></section>
     </div>
+    <section class="block"><h2>Acesso ao painel</h2>
+      <p class="hint">Se alguém esqueceu a senha, crie uma senha nova e mande para a pessoa pelo WhatsApp. A senha antiga deixa de funcionar na hora.</p>
+      <ul class="rows">${(d.members ?? []).map((m: any) => h`<li class="row"><span class="who"><b>${m.name}</b><small>${m.email} · ${ROLE[m.role] ?? m.role}</small></span>
+        ${m.is_platform_admin ? h`<span class="muted">administrador</span>` : h`<form method="post" action="/admin/barbearias/${d.shop.id}/senha"><input type="hidden" name="user" value="${m.id}"><button class="btn sm">Criar senha nova</button></form>`}</li>`)}</ul>
+    </section>
     <section class="block"><h2>Cobranças</h2>${paymentsTable(d.payments)}</section>`, f);
+}
+
+const ROLE: Record<string, string> = { owner: 'Dono', manager: 'Gerente', reception: 'Recepção', barber: 'Profissional' };
+/** Mostra a senha sorteada uma única vez, com o que mandar para a pessoa. */
+export function newPasswordPage(u: User, shop: any, r: { name: string; email: string; password: string }, loginUrl: string) {
+  const msg = `Olá, ${r.name.split(' ')[0]}! Criei uma senha nova para você entrar no Cadeira.
+Entrar: ${loginUrl}
+E-mail: ${r.email}
+Senha: ${r.password}
+Depois de entrar, se quiser, troque a senha.`;
+  return layout(u, 'barbearias', 'Senha nova criada', h`
+    <section class="block">
+      <p>Senha nova de <b>${r.name}</b> (${r.email}), do negócio <b>${shop.name}</b>:</p>
+      <p class="pw"><code>${r.password}</code></p>
+      <p class="hint">Ela só aparece agora. Copie ou mande pelo WhatsApp antes de sair desta tela. A senha antiga já não funciona.</p>
+      <label class="sr" for="pwmsg">Mensagem para enviar</label><textarea class="input" id="pwmsg" rows="5" readonly>${msg}</textarea>
+      <div class="row-btns"><a class="btn primary" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Mandar pelo WhatsApp</a><a class="btn" href="/admin/barbearias/${shop.id}">Voltar</a></div>
+    </section>`, {});
 }
 
 export function paymentsTable(list: any[]) {
