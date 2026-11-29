@@ -191,11 +191,6 @@ export function managePage(d: ShopData, b: any, token: string, o: { url?: string
       <dt>Duração</dt><dd>${b.duration_min} min</dd>
       <dt class="tot">Total</dt><dd class="tot">${brl(b.price_cents)}</dd>
     </dl>
-    ${o.move ? moveSection(d, link, o.move) : b.status !== 'cancelled' ? h`<div class="actions">
-      <a class="btn" href="${gcal}" target="_blank" rel="noopener">${ICON.agenda} Salvar na agenda</a>
-      ${b.canChange ? h`<a class="btn" href="${link}?remarcar=1#remarcar">${ICON.clock} Remarcar</a>` : ''}
-      ${s.phone ? h`<a class="btn" href="https://wa.me/${s.phone.length <= 11 ? '55' + s.phone : s.phone}?text=${encodeURIComponent(`Olá! Tenho horário ${dayLabel(L.date)} às ${hhmm(L.minutes)} (${services}).`)}" target="_blank" rel="noopener">Falar com ${words(s.niche).a}</a>` : ''}
-    </div>` : ''}
     ${o.fresh && b.status !== 'cancelled' && o.url && b.customer_phone ? (() => {
       // manda para o próprio WhatsApp do cliente: o horário e o link ficam guardados na conversa dele
       const me = String(b.customer_phone).replace(/D/g, ''), to = me.length <= 11 ? '55' + me : me;
@@ -203,6 +198,11 @@ export function managePage(d: ShopData, b: any, token: string, o: { url?: string
 Para ver, remarcar ou cancelar: ${o.url}`;
       return h`<div class="keep-wa"><a class="btn primary wide" href="https://wa.me/${to}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ICON.check} Guardar no meu WhatsApp</a>
         <p class="hint">Toque aqui e envie a mensagem para você mesmo. Assim o horário fica salvo no seu WhatsApp e, se precisar remarcar ou cancelar, é só tocar no link da mensagem.</p></div>`; })() : ''}
+    ${o.move ? moveSection(d, link, o.move) : b.status !== 'cancelled' ? h`<div class="actions">
+      <a class="btn" href="${gcal}" target="_blank" rel="noopener">${ICON.agenda} Salvar na agenda</a>
+      ${b.canChange ? h`<a class="btn" href="${link}?remarcar=1#remarcar">${ICON.clock} Remarcar</a>` : ''}
+      ${s.phone ? h`<a class="btn" href="https://wa.me/${s.phone.length <= 11 ? '55' + s.phone : s.phone}?text=${encodeURIComponent(`Olá! Tenho horário ${dayLabel(L.date)} às ${hhmm(L.minutes)} (${services}).`)}" target="_blank" rel="noopener">Falar com ${words(s.niche).a}</a>` : ''}
+    </div>` : ''}
     ${o.move ? '' : b.canCancel ? h`<form method="post" action="${link}/cancelar" class="cancel"><button class="btn ghost danger">Cancelar reserva</button></form>` : b.status !== 'cancelled' && b.status !== 'completed' ? h`<p class="hint">Para cancelar ou remarcar agora, fale com ${words(s.niche).a}.</p>` : ''}
     <p><a href="/b/${s.slug}">Fazer outro agendamento</a></p>
   </section>`, { noindex: true });

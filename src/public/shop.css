@@ -220,5 +220,5 @@ button.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 
 /* reserva feita: guardar no próprio WhatsApp */
-.keep-wa{display:grid;gap:8px;margin-top:6px}
+.keep-wa{display:grid;gap:8px;margin:14px 0 4px}
 .keep-wa .hint{margin:0}
