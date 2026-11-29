@@ -222,3 +222,15 @@ button.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* reserva feita: guardar no próprio WhatsApp */
 .keep-wa{display:grid;gap:8px;margin:14px 0 4px}
 .keep-wa .hint{margin:0}
+
+/* Seus horários (guardados neste celular) */
+.mine{margin:0 0 22px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
+.mine h2{margin:0 0 8px;font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+.mine ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mine a{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--surface);color:inherit;text-decoration:none;box-shadow:0 1px 0 var(--line)}
+.mine .mw{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.mine .mw b{font-size:16px}
+.mine .mw span{font-size:20px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.mine .ms{font-size:14px;color:var(--muted)}
+.mine .mgo{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--accent);margin-top:4px}
+.mine .mgo .i{width:16px;height:16px}

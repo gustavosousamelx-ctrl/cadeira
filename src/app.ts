@@ -79,6 +79,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     try { return getConnInfo(c).remote.address ?? 'local'; } catch { return 'local'; }
   };
   const cookie = { httpOnly: true, sameSite: 'Lax' as const, secure: !!opts.secureCookies, path: '/' };
+  // "Seus horários": o celular do cliente guarda os links das reservas (só neste aparelho, sem conta nem senha)
+  const mineName = (slug: string) => 'r_' + slug.replace(/[^a-z0-9-]/g, '');
+  const mineTokens = (c: C, slug: string) => (getCookie(c, mineName(slug)) || '').split('.').filter((t) => /^[A-Za-z0-9_-]{16,64}$/.test(t)).slice(0, 6);
+  const setMine = (c: C, slug: string, list: string[]) => list.length
+    ? setCookie(c, mineName(slug), list.slice(0, 6).join('.'), { ...cookie, path: `/b/${slug}`, maxAge: 180 * 86400 })
+    : deleteCookie(c, mineName(slug), { path: `/b/${slug}` });
   const setSession = (c: C, token: string) => setCookie(c, 'sid', token, { ...cookie, maxAge: 30 * 86400 });
   type Flash = { ok?: string; err?: string };
   const go = (c: C, url: string, f?: Flash) => { if (f) setCookie(c, 'f', Buffer.from(JSON.stringify(f)).toString('base64url'), { ...cookie, maxAge: 60 }); return c.redirect(url, 303); };
@@ -535,7 +541,16 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         Object.assign(extra, await flowData(d, sel), { error: 'Esse horário acabou de ser ocupado. Escolha outro.' });
       }
     }
-    return c.html(shopView.bookingFlow(d, sel, { ...extra, url: abs(c, `/b/${d.shop.slug}`) }));
+    let mine: any[] = [];
+    const tokens = !sel.s.length ? mineTokens(c, d.shop.slug) : [];
+    if (tokens.length) {
+      c.header('Cache-Control', 'private, no-store');
+      const now = clock.now().getTime(), keep: string[] = [];
+      for (const tk of tokens) { const b = await findByToken(db, d.shop, tk); if (b && ['pending', 'confirmed'].includes(b.status) && new Date(b.ends_at).getTime() > now) { keep.push(tk); mine.push({ ...b, token: tk }); } }
+      if (keep.length !== tokens.length) setMine(c, d.shop.slug, keep);
+      mine.sort((x, y) => new Date(x.starts_at).getTime() - new Date(y.starts_at).getTime());
+    }
+    return c.html(shopView.bookingFlow(d, sel, { ...extra, mine, url: abs(c, `/b/${d.shop.slug}`) }));
   });
   app.post('/b/:slug/reservar', async (c) => {
     const d = await loadShop(c);
@@ -573,6 +588,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const d = await shopDataAny(shop);
     c.header('Referrer-Policy', 'no-referrer');
     c.header('Cache-Control', 'no-store');
+    { const tk = c.req.param('token'), list = mineTokens(c, shop.slug); if (b.status !== 'cancelled' && list[0] !== tk) setMine(c, shop.slug, [tk, ...list.filter((t) => t !== tk)]); }
     const move = c.req.query('remarcar') === '1' && b.canChange ? await moveData(shop, b, c.req.query('d')) : undefined;
     const q = c.req.query('ok');
     return c.html(shopView.managePage(d, b, c.req.param('token'), { url: abs(c, `/b/${d.shop.slug}/reserva/${c.req.param('token')}`), fresh: c.req.query('novo') === '1', cancelled: c.req.query('cancelado') === '1', confirmed: q === 'confirmado', moved: q === 'remarcado', move }));

@@ -107,7 +107,7 @@ function summary(d: ShopData, sel: Sel, q: { durationMin: number; priceCents: nu
   return h`<div class="tally"><div><b>${names}</b><small>${[pro, when].filter(Boolean).join(' · ')}</small></div><div class="tot"><b>${brl(q.priceCents)}</b><small>${q.durationMin} min</small></div></div>`;
 }
 
-export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { quote?: any; days?: { date: string; n: number; open: boolean }[]; slots?: any[]; error?: string; alternatives?: any[]; form?: { name: string; phone: string }; url?: string }) {
+export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { quote?: any; days?: { date: string; n: number; open: boolean }[]; slots?: any[]; error?: string; alternatives?: any[]; form?: { name: string; phone: string }; url?: string; mine?: any[] }) {
   const base = `/b/${d.shop.slug}`;
   let step = 1, body: Safe;
   const err = extra.error ? h`<div class="alert" role="alert">${extra.error}</div>` : '';
@@ -117,7 +117,13 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
     const mains = d.services.filter((x) => x.main), extras = d.services.filter((x) => !x.main);
     const row = (x: any, type: 'radio' | 'checkbox') => h`<li><label class="item"><input type="${type}" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
           <span class="box">${ICON.check}</span><span class="what"><span class="nm">${x.name}</span>${x.description ? h`<span class="ds">${x.description}</span>` : ''}<span class="du">${ICON.clock}${x.duration_min} min</span></span><span class="pr">${brl(x.price_cents)}</span></label></li>`;
-    body = h`<h2>Escolha o serviço</h2>${err}<p class="hint">${mains.length ? 'Escolha um principal e, se quiser, some outros. Tempo e valor somam.' : 'Pode marcar mais de um. Tempo e valor somam.'}</p>
+    // reservas guardadas neste celular: aparecem no topo, sem conta nem senha
+    const mine = extra.mine?.length ? h`<section class="mine" aria-labelledby="mine-h"><h2 id="mine-h">Seus horários</h2>
+      <ul>${extra.mine.map((b: any) => { const L = toLocal(new Date(b.starts_at), d.shop.timezone); return h`<li><a href="${base}/reserva/${b.token}">
+        <span class="mw"><b>${dayLabel(L.date)}</b><span>${hhmm(L.minutes)}</span></span>
+        <span class="ms">${b.items.map((i: any) => i.name).join(' + ')} · ${b.pro_name}</span>
+        <span class="mgo">Ver, remarcar ou cancelar ${ICON.right}</span></a></li>`; })}</ul></section>` : '';
+    body = h`${mine}<h2>Escolha o serviço</h2>${err}<p class="hint">${mains.length ? 'Escolha um principal e, se quiser, some outros. Tempo e valor somam.' : 'Pode marcar mais de um. Tempo e valor somam.'}</p>
       <form method="get" action="${base}" class="menu-form">
         ${mains.length ? h`<fieldset class="mgroup"><legend>Principal <small>escolha um</small></legend><ul class="menu">${mains.map((x) => row(x, 'radio'))}</ul></fieldset>
         ${extras.length ? h`<fieldset class="mgroup"><legend>Adicionais <small>pode somar</small></legend><ul class="menu">${extras.map((x) => row(x, 'checkbox'))}</ul></fieldset>` : ''}` : h`<ul class="menu">${d.services.map((x) => row(x, 'checkbox'))}</ul>`}
