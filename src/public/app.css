@@ -674,3 +674,10 @@ button.slot:hover{border-color:var(--brand);color:var(--brand)}
 a[data-novos]{position:relative}
 .nbadge{position:absolute;top:2px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#D6281F;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .side a[data-novos] .nbadge{position:static;margin-left:auto}
+
+/* admin: verificação em 2 etapas */
+.qr-box{width:220px;max-width:100%;padding:10px;background:#fff;border:1px solid var(--line);border-radius:12px}.qr-box svg{display:block;width:100%;height:auto}
+.key,.codes{font-family:ui-monospace,Consolas,monospace;user-select:all;overflow-wrap:anywhere}
+.codes{font-size:18px;line-height:1.7;padding:12px 16px;background:var(--canvas);border:1px dashed var(--line2);border-radius:10px;white-space:pre-wrap}
+.steps-plain{margin:0 0 12px;padding-left:20px;display:grid;gap:4px}
+.main.narrow{max-width:520px;margin:40px auto;padding:0 16px}

@@ -13,7 +13,7 @@ function splitPick(name: string, phone: string): [string, string] {
   if (i < 0) return [name, phone];
   return [name.slice(0, i).trim(), digits(phone) ? phone : digits(name.slice(i + 3))];
 }
-import { changePassword, signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, setNiche, type User, type Ctx } from './domain/accounts.ts';
+import { mfaState, mfaStart, mfaEnable, mfaVerifySession, mfaDisable, changePassword, signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, setNiche, type User, type Ctx } from './domain/accounts.ts';
 import { NICHES, isNiche, words } from './domain/niches.ts';
 import { deliverSupportNotices, mailerFromEnv, type Mailer } from './lib/mail.ts';
 import { ICON_SVG } from './web/html.ts';
@@ -22,6 +22,7 @@ import { listServices, saveService, saveServicesBulk, setServiceActive, listPros
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
 import QRCode from 'qrcode';
+import { otpauthUrl } from './lib/totp.ts';
 import * as shopView from './web/shop.ts';
 import * as billingView from './web/billing.ts';
 import * as adminView from './web/admin.ts';
@@ -75,7 +76,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.use('*', async (c, next) => { c.set('user', await userFromSession(db, getCookie(c, 'sid'))); await next(); });
 
   const ip = (c: C) => {
-    if (opts.trustProxy) { const f = c.req.header('x-forwarded-for'); if (f) return f.split(',')[0].trim(); }
+    // atrás do proxy do Render (Cloudflare): o IP vem do cabeçalho que o cliente não consegue forjar; senão, o X-Forwarded-For
+    if (opts.trustProxy) { const cf = c.req.header('cf-connecting-ip') || c.req.header('true-client-ip'); if (cf) return cf.trim(); const f = c.req.header('x-forwarded-for'); if (f) return f.split(',')[0].trim(); }
     try { return getConnInfo(c).remote.address ?? 'local'; } catch { return 'local'; }
   };
   const cookie = { httpOnly: true, sameSite: 'Lax' as const, secure: !!opts.secureCookies, path: '/' };
@@ -781,8 +783,40 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   }
 
   /* ---------- administração da plataforma ---------- */
-  app.use('/admin/*', async (c, next) => { admin.mustAdmin(c.get('user')); await next(); });
-  app.use('/admin', async (c, next) => { admin.mustAdmin(c.get('user')); await next(); });
+  // admin: só administrador; com a verificação em 2 etapas ligada, a sessão precisa ter passado pelo código
+  const adminGate = async (c: C, next: () => Promise<void>) => {
+    const u = c.get('user'); admin.mustAdmin(u);
+    if (u.mfa_on && !u.mfa_ok && c.req.path !== '/admin/verificar') return c.redirect('/admin/verificar', 303);
+    await next();
+  };
+  app.use('/admin/*', adminGate);
+  app.use('/admin', adminGate);
+  app.get('/admin/verificar', (c) => { const u = c.get('user')!; if (!u.mfa_on || u.mfa_ok) return c.redirect('/admin', 303); return c.html(adminView.verifyPage(u, takeFlash(c))); });
+  app.post('/admin/verificar', async (c) => {
+    try { await mfaVerifySession(db, c.get('user')!, getCookie(c, 'sid') || '', (await form(c)).code); }
+    catch (e) { if (e instanceof AppError) return go(c, '/admin/verificar', { err: e.message }); throw e; }
+    return c.redirect('/admin', 303);
+  });
+  const securityView = async (c: C, extra: { setup?: boolean; codes?: string[] } = {}) => {
+    const u = c.get('user')!, st = await mfaState(db, u.id);
+    const secret = extra.setup ? st.pendingSecret : null;
+    const qr = secret ? await QRCode.toString(otpauthUrl(secret, u.email), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : '';
+    c.header('Cache-Control', 'no-store');
+    return c.html(adminView.securityPage({ ...u, mfa_on: st.enabled }, { enabled: st.enabled, recoveryLeft: st.recoveryLeft, setup: secret ? { secret, qr } : undefined, codes: extra.codes }, takeFlash(c)));
+  };
+  app.get('/admin/seguranca', async (c) => { const st = await mfaState(db, c.get('user')!.id); return securityView(c, { setup: !st.enabled && !!st.pendingSecret }); });
+  app.post('/admin/seguranca/comecar', async (c) => { await mfaStart(db, c.get('user')!); return c.redirect('/admin/seguranca', 303); });
+  app.post('/admin/seguranca/ativar', async (c) => {
+    let codes: string[];
+    try { codes = await mfaEnable(db, c.get('user')!, getCookie(c, 'sid') || '', (await form(c)).code); }
+    catch (e) { if (e instanceof AppError) return go(c, '/admin/seguranca', { err: e.message }); throw e; }
+    return securityView(c, { codes });
+  });
+  app.post('/admin/seguranca/desativar', async (c) => {
+    try { await mfaDisable(db, c.get('user')!, getCookie(c, 'sid') || '', (await form(c)).code); }
+    catch (e) { if (e instanceof AppError) return go(c, '/admin/seguranca', { err: e.message }); throw e; }
+    return go(c, '/admin/seguranca', { ok: 'saved' });
+  });
   const adminGo = (c: C, url: string, f: Flash) => go(c, url, f);
   app.get('/admin', async (c) => c.html(adminView.overview(c.get('user')!, await admin.metrics(db), takeFlash(c))));
   app.get('/admin/barbearias', async (c) => { const q = { q: c.req.query('q') || '', status: c.req.query('status') || '' }; return c.html(adminView.shopsPage(c.get('user')!, await admin.listShops(db, q), q, takeFlash(c))); });

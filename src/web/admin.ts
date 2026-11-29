@@ -1,4 +1,4 @@
-import { h, doc, ICON, LOGO, Safe, flash } from './html.ts';
+import { h, raw, doc, ICON, LOGO, Safe, flash } from './html.ts';
 import type { User } from '../domain/accounts.ts';
 import { PLATFORM, brl } from '../lib/core.ts';
 import { SUB_LABEL, PAY_LABEL } from '../billing/billing.ts';
@@ -11,14 +11,14 @@ const FEATURE: Record<string, string> = { caixa: 'Caixa e comandas', clientes: '
 export const featureLabel = (f: string) => FEATURE[f] ?? f;
 
 function layout(u: User, active: string, title: string, content: Safe, f: { ok?: string; err?: string } = {}) {
-  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Negócios', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['auditoria', 'Auditoria', 'page']];
+  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Negócios', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['seguranca', 'Segurança', 'check'], ['auditoria', 'Auditoria', 'page']];
   return doc({ title: `${title} · Admin ${PLATFORM.name}`, css: ['app.css'], body: h`<div class="shell admin">
     <aside class="side"><a class="brand" href="/admin">${LOGO}<span>${PLATFORM.name}</span></a>
       <div class="shopbox"><b>Administração</b><small>${u.email}</small></div>
       <nav class="nav">${nav.map(([k, l, i]) => h`<a href="/admin${k ? '/' + k : ''}" class="${active === k ? 'on' : ''}">${ICON[i]}<span>${l}</span></a>`)}</nav>
       <div class="side-foot"><a href="/app">${ICON.left}<span>Meu painel</span></a><form method="post" action="/sair"><button>${ICON.out}<span>Sair</span></button></form></div></aside>
     <div class="mtop"><a class="brand" href="/admin" aria-label="Administração: visão geral">${LOGO}</a><b>Administração</b></div>
-    <main class="main" id="conteudo"><header class="pagehead"><h1>${title}</h1></header>${flash(f.ok, f.err)}${content}</main></div>` });
+    <main class="main" id="conteudo"><header class="pagehead"><h1>${title}</h1></header>${!u.mfa_on && active !== 'seguranca' ? h`<div class="sub-banner warn">Proteja o admin: ative a verificação em 2 etapas. <a href="/admin/seguranca">Ativar agora</a></div>` : ''}${flash(f.ok, f.err)}${content}</main></div>` });
 }
 
 export function overview(u: User, m: any, f: any) {
@@ -155,4 +155,38 @@ export function auditPage(u: User, rows: any[]) {
     <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table class="tbl"><thead><tr><th>Quando</th><th>Ação</th><th>Negócio</th><th>Quem</th><th>Detalhes</th></tr></thead><tbody>
     ${rows.map((r) => h`<tr><td>${dt(r.at)}</td><td><code>${r.action}</code></td><td>${r.shop ?? '—'}</td><td>${r.email ?? 'sistema'}</td><td><small class="muted">${JSON.stringify(r.meta).slice(0, 140)}</small></td></tr>`)}
     </tbody></table></div>`);
+}
+
+/* ---------- verificação em 2 etapas ---------- */
+export function securityPage(u: User, s: { enabled: boolean; recoveryLeft: number; setup?: { secret: string; qr: string }; codes?: string[] }, f: any) {
+  const codeField = (id: string) => h`<div class="field"><label for="${id}">Código de 6 dígitos do app</label><input class="input" id="${id}" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></div>`;
+  const body = s.codes ? h`
+    <section class="block"><h2>Pronto: verificação em 2 etapas ligada</h2>
+      <p>Guarde estes <b>códigos de recuperação</b> num lugar seguro (print ou papel). Cada um vale uma vez, se você perder o celular. Eles não aparecem de novo.</p>
+      <pre class="codes">${s.codes.join('\n')}</pre>
+      <div class="row-btns"><a class="btn primary" href="/admin">Já guardei</a></div></section>`
+    : s.enabled ? h`
+    <section class="block"><h2>Verificação em 2 etapas: ligada</h2>
+      <p class="hint">Ao entrar no admin, pedimos o código do app do celular. Códigos de recuperação restantes: ${s.recoveryLeft}.</p>
+      <form method="post" action="/admin/seguranca/desativar" class="form">${codeField('cd')}<div class="row-btns"><button class="btn ghost">Desligar</button></div></form></section>`
+    : s.setup ? h`
+    <section class="block"><h2>Ativar verificação em 2 etapas</h2>
+      <ol class="steps-plain"><li>Instale no celular o <b>Google Authenticator</b> (ou o Microsoft Authenticator).</li>
+        <li>No app, toque em <b>+</b>, depois em <b>Ler código QR</b>, e aponte para o código abaixo.</li>
+        <li>Digite o número de 6 dígitos que aparecer no app.</li></ol>
+      <div class="qr-box">${raw(s.setup.qr)}</div>
+      <p class="hint">Sem câmera? Digite esta chave no app: <code class="key">${s.setup.secret}</code></p>
+      <form method="post" action="/admin/seguranca/ativar" class="form">${codeField('ca')}<div class="row-btns"><button class="btn primary">Ativar</button></div></form></section>`
+    : h`
+    <section class="block"><h2>Verificação em 2 etapas</h2>
+      <p>Hoje o admin abre só com a senha. Com a verificação em 2 etapas, além da senha é preciso um código que muda a cada 30 segundos no seu celular. Mesmo que alguém descubra sua senha, não entra.</p>
+      <form method="post" action="/admin/seguranca/comecar"><button class="btn primary">Começar</button></form></section>`;
+  return layout(u, 'seguranca', 'Segurança', body, f);
+}
+export function verifyPage(u: User, f: any) {
+  return doc({ title: `Verificação · Admin ${PLATFORM.name}`, css: ['app.css'], body: h`<main class="main narrow" id="conteudo">
+    <section class="block"><h1>Verificação em 2 etapas</h1>${flash(f.ok, f.err)}
+      <p class="hint">Abra o app autenticador do celular e digite o código do Cadeira (${u.email}). Perdeu o celular? Use um código de recuperação.</p>
+      <form method="post" action="/admin/verificar" class="form"><div class="field"><label for="cv">Código</label><input class="input" id="cv" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus></div>
+        <div class="row-btns"><button class="btn primary">Entrar no admin</button><a class="btn" href="/app">Voltar ao meu painel</a></div></form></section></main>` });
 }

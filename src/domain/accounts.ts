@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { newSecret as totpSecret, verifyCode as totpVerify } from '../lib/totp.ts';
+import { randomInt as rint } from 'node:crypto';
 import type { Db, Q } from '../db/db.ts';
 import { NICHES, NICHE, isNiche, words, type Niche } from './niches.ts';
 import { AppError, RESERVED_SLUGS, clock, forbidden, hashPassword, invalid, newToken, notFound, sha256, verifyPassword, rateLimit, normalizeSlug } from '../lib/core.ts';
@@ -29,7 +31,7 @@ export type Perm = keyof typeof PERMS;
 
 export interface Shop { id: string; slug: string; name: string; timezone: string; description: string; address: string; phone: string; instagram: string; theme: any; policy: Policy; published: boolean; is_demo: boolean; notify_email?: boolean; niche: Niche; review_url?: string }
 export interface Policy { slot_step_min: number; min_notice_min: number; max_days_ahead: number; cancel_until_min: number }
-export interface User { id: string; email: string; name: string; is_platform_admin: boolean }
+export interface User { id: string; email: string; name: string; is_platform_admin: boolean; mfa_on?: boolean; mfa_ok?: boolean }
 export interface Ctx { user: User; shop: Shop; role: Role; professionalId: string | null; ent?: { ok: boolean; level: 'ok' | 'warn' | 'blocked'; message: string } }
 
 export const can = (ctx: Ctx, p: Perm) => (PERMS[p] as Role[]).includes(ctx.role);
@@ -119,7 +121,7 @@ export async function createSession(db: Db, userId: string) {
 }
 export async function userFromSession(db: Db, token: string | undefined): Promise<User | null> {
   if (!token || token.length > 100) return null;
-  return (await db.system((q) => q.one<User>('select u.id, u.email, u.name, u.is_platform_admin from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()', [sha256(token)]))) ?? null;
+  return (await db.system((q) => q.one<User>('select u.id, u.email, u.name, u.is_platform_admin, (u.totp_enabled_at is not null) mfa_on, (s.mfa_at is not null) mfa_ok from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()', [sha256(token)]))) ?? null;
 }
 export const logout = (db: Db, token: string) => db.system((q) => q.exec('delete from sessions where token_hash = $1', [sha256(token)]));
 
@@ -236,5 +238,64 @@ export async function changePassword(db: Db, user: User, currentToken: string, c
     await q.exec('update users set password_hash = $2 where id = $1', [user.id, hash]);
     await q.exec('delete from sessions where user_id = $1 and token_hash <> $2', [user.id, sha256(currentToken)]);
     await q.exec(`insert into audit_log (user_id, action, entity, entity_id) values ($1,'auth.password_changed','user',$2)`, [user.id, user.id]);
+  });
+}
+
+/* ---------- verificação em 2 etapas (administrador da plataforma) ---------- */
+const recoveryCode = () => Array.from({ length: 10 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[rint(31)]).join('').replace(/(.{5})/, '$1-');
+
+export async function mfaState(db: Db, userId: string) {
+  const r = await db.system((q) => q.one('select totp_secret, totp_enabled_at, jsonb_array_length(totp_recovery) left_codes from users where id = $1', [userId]));
+  return { enabled: !!r?.totp_enabled_at, pendingSecret: r && !r.totp_enabled_at ? (r.totp_secret as string | null) : null, recoveryLeft: Number(r?.left_codes ?? 0) };
+}
+/** Começa a ativação: guarda um segredo novo (ainda não vale até confirmar com um código). */
+export async function mfaStart(db: Db, user: User) {
+  const s = totpSecret();
+  await db.system((q) => q.exec('update users set totp_secret = $2 where id = $1 and totp_enabled_at is null', [user.id, s]));
+  return s;
+}
+/** Confirma com o código do app: liga a verificação, marca esta sessão como verificada e devolve 8 códigos de recuperação (só agora). */
+export async function mfaEnable(db: Db, user: User, sessionToken: string, code: string) {
+  rateLimit(`mfa:${user.id}`, 10, 15 * 60_000);
+  const r = await db.system((q) => q.one('select totp_secret, totp_enabled_at from users where id = $1', [user.id]));
+  if (!r?.totp_secret || r.totp_enabled_at) throw invalid('Comece a ativação de novo.');
+  const step = totpVerify(r.totp_secret, code);
+  if (step === null) throw invalid('Código errado. Confira a hora do celular e digite o código que aparece agora.');
+  const codes = Array.from({ length: 8 }, recoveryCode);
+  await db.system(async (q) => {
+    await q.exec('update users set totp_enabled_at = now(), totp_last_step = $2, totp_recovery = $3 where id = $1', [user.id, step, JSON.stringify(codes.map((c) => sha256(c.replace('-', ''))))]);
+    await q.exec('update sessions set mfa_at = now() where token_hash = $1', [sha256(sessionToken)]);
+    await q.exec('delete from sessions where user_id = $1 and token_hash <> $2', [user.id, sha256(sessionToken)]);
+    await q.exec(`insert into audit_log (user_id, action, entity, entity_id) values ($1,'auth.mfa_enabled','user',$2)`, [user.id, user.id]);
+  });
+  return codes;
+}
+/** Confere o código (ou um código de recuperação, que só vale uma vez) e libera esta sessão para o admin. */
+export async function mfaVerifySession(db: Db, user: User, sessionToken: string, code: string) {
+  rateLimit(`mfa:${user.id}`, 10, 15 * 60_000);
+  return db.system(async (q) => {
+    const r = await q.one('select totp_secret, totp_last_step, totp_recovery from users where id = $1 and totp_enabled_at is not null for update', [user.id]);
+    if (!r) throw invalid('Verificação em 2 etapas não está ligada.');
+    const step = totpVerify(r.totp_secret, code, Date.now(), r.totp_last_step === null ? null : Number(r.totp_last_step));
+    let how = 'code';
+    if (step !== null) await q.exec('update users set totp_last_step = $2 where id = $1', [user.id, step]);
+    else {
+      const h = sha256(String(code || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const list: string[] = r.totp_recovery ?? [];
+      if (!list.includes(h)) throw invalid('Código errado.');
+      await q.exec('update users set totp_recovery = $2 where id = $1', [user.id, JSON.stringify(list.filter((x) => x !== h))]);
+      how = 'recovery';
+    }
+    await q.exec('update sessions set mfa_at = now() where token_hash = $1', [sha256(sessionToken)]);
+    await q.exec(`insert into audit_log (user_id, action, entity, entity_id, meta) values ($1,'auth.mfa_verified','user',$2,$3)`, [user.id, user.id, JSON.stringify({ how })]);
+  });
+}
+/** Desliga (pede um código válido) e derruba as outras sessões. */
+export async function mfaDisable(db: Db, user: User, sessionToken: string, code: string) {
+  await mfaVerifySession(db, user, sessionToken, code);
+  await db.system(async (q) => {
+    await q.exec(`update users set totp_secret = null, totp_enabled_at = null, totp_last_step = null, totp_recovery = '[]' where id = $1`, [user.id]);
+    await q.exec('delete from sessions where user_id = $1 and token_hash <> $2', [user.id, sha256(sessionToken)]);
+    await q.exec(`insert into audit_log (user_id, action, entity, entity_id) values ($1,'auth.mfa_disabled','user',$2)`, [user.id, user.id]);
   });
 }
