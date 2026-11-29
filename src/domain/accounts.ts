@@ -94,7 +94,7 @@ export async function provisionShop(q: Q, o: { name: string; slug: string; owner
   for (const wd of [2, 3, 4, 5]) await q.exec('insert into working_hours (shop_id, weekday, start_min, end_min) values ($1,$2,540,1140)', [sid, wd]);
   await q.exec('insert into working_hours (shop_id, weekday, start_min, end_min) values ($1,6,480,1020)', [sid]);
   // serviços sugeridos do nicho (barbearia: corte, barba, corte e barba)
-  for (const [i, s] of niche.services.entries()) await q.exec("insert into services (shop_id, name, description, duration_min, price_cents, sort, main) values ($1,$2,$3,$4,$5,$6, lower($2) like '%corte%')", [sid, ...s, i]);
+  for (const [i, s] of niche.services.entries()) await q.exec("insert into services (shop_id, name, description, duration_min, price_cents, sort, main) values ($1,$2,$3,$4,$5,$6, lower($2) ~ '(corte|degrad|navalhad)')", [sid, ...s, i]);
   await q.exec(`insert into saas_subscriptions (shop_id, plan_id, status, trial_ends_at) values ($1,$2,'trialing', $3::timestamptz + make_interval(days => $4))`, [sid, plan.id, clock.now().toISOString(), plan.trial_days]);
   await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id) values ($1,$2,'shop.provisioned','shop',$3)`, [sid, o.ownerId, sid]);
   return shop!;

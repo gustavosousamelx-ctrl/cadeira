@@ -29,7 +29,7 @@ export async function ensureDemo(db: Db, password = process.env.DEMO_PASSWORD) {
     await q.exec('delete from services where shop_id = $1', [sid]);
     const svcs: [string, string, number, number][] = [['Corte', 'Máquina ou tesoura, lavagem e finalização', 30, 4500], ['Corte e barba', 'O combo completo com toalha quente', 60, 7500], ['Barba', 'Toalha quente, navalha e balm', 30, 3500], ['Degradê navalhado', 'Fade com acabamento na navalha', 45, 5500], ['Sobrancelha', 'Limpeza com navalha', 15, 1500], ['Corte infantil', 'Até 12 anos', 30, 3500]];
     const ids: string[] = [];
-    for (const [i, s] of svcs.entries()) ids.push((await q.one("insert into services (shop_id, name, description, duration_min, price_cents, sort, main) values ($1,$2,$3,$4,$5,$6, lower($2) like '%corte%') returning id", [sid, ...s, i]))!.id);
+    for (const [i, s] of svcs.entries()) ids.push((await q.one("insert into services (shop_id, name, description, duration_min, price_cents, sort, main) values ($1,$2,$3,$4,$5,$6, lower($2) ~ '(corte|degrad|navalhad)') returning id", [sid, ...s, i]))!.id);
     // alguns horários de exemplo nos próximos dias, para a agenda não abrir vazia
     const pros = [(await q.one('select id from professionals where shop_id = $1 and sort = 0', [sid]))!.id, p2!.id];
     const names = ['Lucas Ferreira', 'Gabriel Souza', 'Matheus Lima', 'Caio Mendes', 'André Carvalho', 'Bruno Oliveira'];
