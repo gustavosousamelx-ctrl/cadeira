@@ -2,7 +2,7 @@
 
 ## Onde está
 - **Site:** https://cadeira.onrender.com (Render, plano grátis, serviço srv-dc4r6asipgvc738m6ph0). O auto-deploy não dispara: o dono faz Manual Deploy → Deploy latest commit.
-- **Código:** github.com/gustavosousamelx-ctrl/cadeira, branch main. Rodar com `npm test` (128 testes).
+- **Código:** github.com/gustavosousamelx-ctrl/cadeira, branch main. Rodar com `npm test` (129 testes).
 - **Produto pronto:**
   - agenda online por link;
   - lembrete de WhatsApp com 1 toque;
@@ -31,6 +31,7 @@
 4c. ~~52d1681~~ (29/11): serviço principal (só um corte por agendamento; adicionais somam). Cortes da Ramiro marcados.
 4d. ~~12e3b45, cfdbd0e~~ (29/11): varredura completa (123 telas, 40 no celular com acessibilidade, 1.302 envios com dados errados em 93 formulários). Corrigido: cortes de negócio novo como principal e 4 telas que passavam da largura do celular.
 4e. ~~59c4599~~ (29/11): Hoje mostra "Marcados pelo link" (48 h); agenda com término, origem e contagem por dia no celular. Conta do dono recriada no Neon (slug ramiro, com serviços, 3 barbeiros com foto, logo, tema Ofício azul); admin ok.
+4f. ~~6502b3d, 396a033, eed2c23~~ (29/11): depois de marcar, botão "Guardar no meu WhatsApp"; "Seus horários" no topo da página pública (cookie por barbearia, sem conta). Página de teste renomeada para Torres Barbearia (/b/ramiro, na conta do dono). Próximo: conta própria da Torres (dono digita e-mail e senha provisória do barbeiro) e horário/endereço reais.
 5. Dono: visitar barbearias e salões de Groaíras e Sobral, configurar na hora e oferecer preço de fundador.
 6. Depois de 5 pagantes: clube de assinatura v1 (sem gateway) e depois sinal por Pix.
 
