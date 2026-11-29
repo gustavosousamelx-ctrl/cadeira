@@ -24,6 +24,12 @@ describe('serviço principal', () => {
     assert.match(page.text, new RegExp(`type="checkbox" name="s" value="${ids['Sobrancelha']}"`));
   });
 
+  test('negócio novo já nasce com os cortes sugeridos como principais', async () => {
+    const shop = await publicShop(E.db, 'principal');
+    const rows = await E.db.tenant(shop!.id, (q) => q.all("select name, main from services where name in ('Corte', 'Barba', 'Corte e barba')"));
+    assert.deepEqual(Object.fromEntries(rows.map((r) => [r.name, r.main])), { Corte: true, Barba: false, 'Corte e barba': true });
+  });
+
   test('dois principais juntos são recusados; principal + adicional passa', async () => {
     const two = await E.req(`/b/principal?s=${ids['Degradê']}&s=${ids['Tesoura']}&pro=1`);
     assert.match(two.text, /Escolha só um destes/);
