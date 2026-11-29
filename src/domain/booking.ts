@@ -192,13 +192,13 @@ export async function findByToken(db: Db, shop: Shop, token: string): Promise<an
   if (!token || token.length > 64) return null;
   const secret = await linkSecret(db);
   return db.tenant(shop.id, async (q) => {
-    let b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name
+    let b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name, c.phone customer_phone
       from bookings b join professionals p on p.id = b.professional_id join customers c on c.id = b.customer_id where b.manage_token_hash = $1`, [sha256(token)]);
     if (!b) {
       const ids = await q.all<{ id: string }>("select id from bookings");
       const hit = ids.find((r) => manageToken(secret, r.id) === token);
       if (!hit) return null;
-      b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name
+      b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name, c.phone customer_phone
         from bookings b join professionals p on p.id = b.professional_id join customers c on c.id = b.customer_id where b.id = $1`, [hit.id]);
       if (!b) return null;
     }

@@ -575,7 +575,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     c.header('Cache-Control', 'no-store');
     const move = c.req.query('remarcar') === '1' && b.canChange ? await moveData(shop, b, c.req.query('d')) : undefined;
     const q = c.req.query('ok');
-    return c.html(shopView.managePage(d, b, c.req.param('token'), { fresh: c.req.query('novo') === '1', cancelled: c.req.query('cancelado') === '1', confirmed: q === 'confirmado', moved: q === 'remarcado', move }));
+    return c.html(shopView.managePage(d, b, c.req.param('token'), { url: abs(c, `/b/${d.shop.slug}/reserva/${c.req.param('token')}`), fresh: c.req.query('novo') === '1', cancelled: c.req.query('cancelado') === '1', confirmed: q === 'confirmado', moved: q === 'remarcado', move }));
   });
   /** Dias e horários livres para remarcar (mesmo profissional, mesma duração). */
   async function moveData(shop: any, b: any, d?: string) {

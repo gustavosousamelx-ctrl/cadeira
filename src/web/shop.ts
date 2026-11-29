@@ -171,7 +171,7 @@ function moveSection(d: ShopData, link: string, m: Move) {
   </section>`;
 }
 
-export function managePage(d: ShopData, b: any, token: string, o: { fresh?: boolean; error?: string; cancelled?: boolean; confirmed?: boolean; moved?: boolean; move?: Move }) {
+export function managePage(d: ShopData, b: any, token: string, o: { url?: string; fresh?: boolean; error?: string; cancelled?: boolean; confirmed?: boolean; moved?: boolean; move?: Move }) {
   const s = d.shop, L = toLocal(new Date(b.starts_at), s.timezone);
   const ymd = L.date.replace(/-/g, ''), st = `${ymd}T${hhmm(L.minutes).replace(':', '')}00`, en = `${ymd}T${hhmm(L.minutes + b.duration_min).replace(':', '')}00`;
   const services = b.items.map((i: any) => i.name).join(' + ');
@@ -196,7 +196,13 @@ export function managePage(d: ShopData, b: any, token: string, o: { fresh?: bool
       ${b.canChange ? h`<a class="btn" href="${link}?remarcar=1#remarcar">${ICON.clock} Remarcar</a>` : ''}
       ${s.phone ? h`<a class="btn" href="https://wa.me/${s.phone.length <= 11 ? '55' + s.phone : s.phone}?text=${encodeURIComponent(`Olá! Tenho horário ${dayLabel(L.date)} às ${hhmm(L.minutes)} (${services}).`)}" target="_blank" rel="noopener">Falar com ${words(s.niche).a}</a>` : ''}
     </div>` : ''}
-    ${o.fresh ? h`<p class="hint keep">Guarde este link para consultar sua reserva. Compartilhe apenas com quem pode gerenciá-la.</p>` : ''}
+    ${o.fresh && b.status !== 'cancelled' && o.url && b.customer_phone ? (() => {
+      // manda para o próprio WhatsApp do cliente: o horário e o link ficam guardados na conversa dele
+      const me = String(b.customer_phone).replace(/D/g, ''), to = me.length <= 11 ? '55' + me : me;
+      const msg = `Meu horário na ${s.name}: ${dayLabel(L.date)}, ${hhmm(L.minutes)} (${services} com ${b.pro_name}).
+Para ver, remarcar ou cancelar: ${o.url}`;
+      return h`<div class="keep-wa"><a class="btn primary wide" href="https://wa.me/${to}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ICON.check} Guardar no meu WhatsApp</a>
+        <p class="hint">Toque aqui e envie a mensagem para você mesmo. Assim o horário fica salvo no seu WhatsApp e, se precisar remarcar ou cancelar, é só tocar no link da mensagem.</p></div>`; })() : ''}
     ${o.move ? '' : b.canCancel ? h`<form method="post" action="${link}/cancelar" class="cancel"><button class="btn ghost danger">Cancelar reserva</button></form>` : b.status !== 'cancelled' && b.status !== 'completed' ? h`<p class="hint">Para cancelar ou remarcar agora, fale com ${words(s.niche).a}.</p>` : ''}
     <p><a href="/b/${s.slug}">Fazer outro agendamento</a></p>
   </section>`, { noindex: true });

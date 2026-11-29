@@ -14,6 +14,13 @@ describe('marcados pelo link', () => {
     const s = page.text.match(/name="s" value="([0-9a-f-]{36})"/)![1];
     const r = await E.req('/b/marcados/reservar', { form: { s: [s], p: 'any', t: localToUtc(THU, 9 * 60 + 30, 'America/Sao_Paulo').toISOString(), name: 'Cliente Link', phone: '88999991234', website: '' } });
     assert.ok([200, 303].includes(r.status), 'reserva: ' + r.status + r.text.slice(0, 200));
+    // logo depois de marcar: botão para guardar o horário e o link no próprio WhatsApp
+    const done = await E.req(r.location);
+    assert.match(done.text, /Guardar no meu WhatsApp/);
+    assert.ok(done.text.includes('href="https://wa.me/5588999991234?text='), 'link do WhatsApp do próprio cliente');
+    assert.match(done.text, /wa\.me\/5588999991234\?text=[^"]*reserva/);
+    const later = await E.req(r.location.split('?')[0]);
+    assert.doesNotMatch(later.text, /Guardar no meu WhatsApp/);
     const hoje = await E.req('/app/s/marcados', { cookie: A.cookie });
     assert.match(hoje.text, /Marcados pelo link/);
     assert.match(hoje.text, /Cliente Link/);
