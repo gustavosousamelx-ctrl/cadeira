@@ -78,3 +78,18 @@ Fontes: negocios.trinks.com/planos, appbarber.com.br, biz.booksy.com/pt-br/preco
   3. Sinal por Pix manual.
   4. Fotos de trabalhos na página.
 - **Não copiar:** comissão sobre cliente, vitrine própria e cobrança automática em cartão ou SMS pago.
+
+## Funil de venda (29/11/2026)
+
+1. **Priorizar:** comece por quem tem equipe e marca pelo WhatsApp. Para equipe, destaque agenda por pessoa, caixa e comissão. Para quem trabalha sozinho, destaque agenda online e mensalidade baixa.
+2. **Primeiro contato:** uma pergunta curta, sem link, para não parecer mensagem em massa. Por exemplo: "Como vocês organizam hoje os horários e os lembretes?"
+3. **Diagnóstico:** descubra o que mais pesa (faltas, remarcação, caixa, equipe) e fale só disso.
+4. **Apresentação:** mande o link da página do segmento e ligue o problema ao recurso certo.
+5. **Demonstração (5 a 10 min):** serviço e horário, link, agenda e comanda. Termine com "vamos criar sua conta de teste agora?".
+6. **Teste grátis:** 14 dias, sem cartão e sem taxa por agendamento.
+7. **Primeiro dia:** ajude a publicar o link com equipe, serviços e horários.
+8. **Primeiro uso:** pergunte "conseguiu receber o primeiro agendamento pelo link?".
+9. **Objeções:** responda só a dúvida da pessoa (mensalidade fixa, cancelamento, acesso da equipe, dados dos clientes).
+10. **Fechamento (perto do fim do teste):** recomende o plano pelo tamanho. Solo R$ 29,90, Essencial R$ 49,90, Profissional R$ 89,90 e Gestão R$ 149,90, pagos por Pix.
+11. **Teste parado:** no máximo 2 mensagens oferecendo ajuda.
+12. **Indicação:** "conhece outro salão ou barbearia que ainda marca tudo na mão?"
