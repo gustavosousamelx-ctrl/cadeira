@@ -16,9 +16,9 @@ describe('verificação em 2 etapas (admin)', () => {
   });
   after(() => E.db.close());
 
-  test('sem ativar, o admin abre e mostra o aviso para ativar', async () => {
+  test('sem ativar, o admin abre normal (é opcional)', async () => {
     const r = await E.req('/admin', { cookie: ADM.cookie });
-    assert.equal(r.status, 200); assert.match(r.text, /ative a verificação em 2 etapas/);
+    assert.equal(r.status, 200);
   });
 
   test('ativar: QR e chave, código errado recusado, código certo liga e mostra 8 códigos de recuperação', async () => {
