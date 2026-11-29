@@ -72,7 +72,7 @@ ${o.body}</body></html>`.s;
 }
 
 export const MESSAGES: Record<string, string> = {
-  saved: 'Alterações salvas.', password: 'Senha trocada. Use a nova da próxima vez que entrar.', created: 'Cadastrado.', archived: 'Arquivado. O histórico continua.', restored: 'Reativado.',
+  saved: 'Alterações salvas.', pix: 'Pix registrado. Acesso liberado.', suspended: 'Acesso suspenso. Para voltar, registre um Pix ou estenda o teste.', password: 'Senha trocada. Use a nova da próxima vez que entrar.', created: 'Cadastrado.', archived: 'Arquivado. O histórico continua.', restored: 'Reativado.',
   booked: 'Horário marcado.', moved: 'Horário mudado. Se quiser, mande o lembrete: ele já vai com o horário novo.', status: 'Agendamento atualizado.', published: 'Página publicada. Já dá para receber agendamentos.', unpublished: 'Página fora do ar.',
   access: 'Acesso criado. Envie o e-mail e a senha provisória para a pessoa.', blocked: 'Bloqueio criado.', unblocked: 'Bloqueio removido.',
   sale: 'Pagamento registrado no caixa.', sale_void: 'Venda estornada.', cash_closed: 'Caixa do dia fechado.', customer_saved: 'Dados do cliente salvos.', customer_deleted: 'Dados pessoais apagados.', contact: 'Mensagem enviada. Respondemos pelo e-mail informado.',

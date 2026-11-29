@@ -794,6 +794,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     c.header('Cache-Control', 'no-store');
     return c.html(adminView.newPasswordPage(c.get('user')!, shop, r, abs(c, '/entrar')));
   });
+  app.post('/admin/barbearias/:id/pix', async (c) => { const id = c.req.param('id'); const r = await admin.registerPixPayment(db, c.get('user')!, id, await form(c)); void r; return adminGo(c, `/admin/barbearias/${id}`, { ok: 'pix' }); });
+  app.post('/admin/barbearias/:id/plano', async (c) => { const id = c.req.param('id'); await admin.changePlan(db, c.get('user')!, id, (await form(c)).plan); return adminGo(c, `/admin/barbearias/${id}`, { ok: 'plan_changed' }); });
+  app.post('/admin/barbearias/:id/suspender', async (c) => { const id = c.req.param('id'); await admin.suspendAccess(db, c.get('user')!, id); return adminGo(c, `/admin/barbearias/${id}`, { ok: 'suspended' }); });
   app.post('/admin/barbearias/:id/estender', async (c) => { const f = await form(c); await admin.extendTrial(db, c.get('user')!, c.req.param('id'), Number(f.days)); return adminGo(c, `/admin/barbearias/${c.req.param('id')}`, { ok: 'saved' }); });
   app.get('/admin/planos', async (c) => c.html(adminView.plansPage(c.get('user')!, await admin.allPlans(db), await admin.getSettings(db), takeFlash(c))));
   app.post('/admin/planos/:id', async (c) => { await admin.savePlan(db, c.get('user')!, c.req.param('id'), await form(c)); return adminGo(c, '/admin/planos', { ok: 'saved' }); });

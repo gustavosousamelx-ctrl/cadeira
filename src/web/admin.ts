@@ -61,6 +61,19 @@ export function shopPage(u: User, d: any, f: any) {
         <dt>Profissionais ativos</dt><dd>${d.counts.pros}</dd><dt>Serviços ativos</dt><dd>${d.counts.services}</dd><dt>Agendamentos (30 dias)</dt><dd>${d.counts.bookings30}</dd><dt>Clientes cadastrados</dt><dd>${d.counts.customers}</dd><dt>Criada em</dt><dd>${day(d.shop.created_at)}</dd></dl>
         <p class="hint">Dados pessoais dos clientes do negócio não aparecem aqui.</p></section>
     </div>
+    <section class="block" id="acesso"><h2>Plano e liberação</h2>
+      <p class="hint">Recebeu o Pix? Registre aqui: o acesso fica liberado até a data nova e o pagamento entra em Cobranças.</p>
+      <form method="post" action="/admin/barbearias/${d.shop.id}/pix" class="grid3">
+        <div class="field"><label for="pp">Plano</label><select class="input" id="pp" name="plan">${(d.plans ?? []).filter((p: any) => p.active || p.id === s?.plan_id).map((p: any) => h`<option value="${p.id}" ${p.id === s?.plan_id ? 'selected' : ''}>${p.name} · ${brl(p.price_cents)}/mês${p.max_professionals ? ` · até ${p.max_professionals} prof.` : ''}</option>`)}</select></div>
+        <div class="field"><label for="pm">Meses</label><select class="input" id="pm" name="months">${[1, 2, 3, 6, 12].map((n) => h`<option value="${n}">${n} ${n === 1 ? 'mês' : 'meses'}</option>`)}</select></div>
+        <div class="field"><label for="pv">Valor recebido</label><div class="affix pre"><span>R$</span><input class="input" id="pv" name="amount" inputmode="decimal" placeholder="29,90" required></div></div>
+        <div class="row-btns"><button class="btn primary sm">Registrar Pix e liberar</button></div>
+      </form>
+      <div class="row-btns">
+        <form method="post" action="/admin/barbearias/${d.shop.id}/plano" class="inline-form"><label class="sr" for="pc2">Trocar plano</label><select class="input sm" id="pc2" name="plan">${(d.plans ?? []).filter((p: any) => p.active).map((p: any) => h`<option value="${p.id}" ${p.id === s?.plan_id ? 'selected' : ''}>${p.name}</option>`)}</select><button class="btn sm">Trocar plano sem cobrar</button></form>
+        ${s && s.status !== 'expired' ? h`<form method="post" action="/admin/barbearias/${d.shop.id}/suspender"><button class="btn sm ghost">Suspender acesso agora</button></form>` : ''}
+      </div>
+    </section>
     <section class="block"><h2>Acesso ao painel</h2>
       <p class="hint">Se alguém esqueceu a senha, crie uma senha nova e mande para a pessoa pelo WhatsApp. A senha antiga deixa de funcionar na hora.</p>
       <ul class="rows">${(d.members ?? []).map((m: any) => h`<li class="row"><span class="who"><b>${m.name}</b><small>${m.email} · ${ROLE[m.role] ?? m.role}</small></span>

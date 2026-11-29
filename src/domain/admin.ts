@@ -55,7 +55,8 @@ export async function shopDetail(db: Db, id: string) {
     (select count(*) from bookings where created_at > now() - interval '30 days')::int bookings30, (select count(*) from customers)::int customers`));
   const owner = await db.system((q) => q.one(`select u.name, u.email from memberships m join users u on u.id = m.user_id where m.shop_id = $1 and m.role = 'owner' limit 1`, [id]));
   const members = await db.system((q) => q.all(`select u.id, u.name, u.email, m.role, u.is_platform_admin from memberships m join users u on u.id = m.user_id where m.shop_id = $1 order by (m.role = 'owner') desc, m.created_at`, [id]));
-  return { shop, sub, payments, counts, owner, members };
+  const plans = await db.system((q) => q.all('select id, name, price_cents, max_professionals, active from plans order by sort, price_cents'));
+  return { shop, sub, payments, counts, owner, members, plans };
 }
 
 const planSchema = z.object({
@@ -126,5 +127,72 @@ export async function setTemporaryPassword(db: Db, admin: User, shopId: string, 
     await q.exec('delete from sessions where user_id = $1', [m.id]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id) values ($1,$2,'admin.password_set','user',$3)`, [shopId, admin.id, m.id]);
     return { name: m.name as string, email: m.email as string, password };
+  });
+}
+
+/* ---------- acesso manual (pagamento por Pix fora do sistema) ---------- */
+const activePros = (db: Db, shopId: string) => db.tenant(shopId, (t) => t.one('select count(*)::int n from professionals where active')).then((r) => r!.n as number);
+const addMonths = (d: Date, n: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + n); return x; };
+const pixSchema = z.object({
+  plan: z.string().trim().min(1).max(40),
+  months: z.coerce.number().int().min(1).max(12),
+  amount: z.string().trim().transform(parseMoney).pipe(z.number().int().min(1, 'Informe o valor recebido.').max(10_000_000)),
+});
+
+/** Pix recebido: ativa o plano e soma os meses a partir do fim do período pago (ou de hoje), registrando o pagamento. */
+export async function registerPixPayment(db: Db, admin: User, shopId: string, raw: unknown) {
+  mustAdmin(admin);
+  if (!z.string().uuid().safeParse(shopId).success) throw notFound();
+  const p = pixSchema.safeParse(raw);
+  if (!p.success) throw invalid(p.error.issues[0].message);
+  const { plan: planId, months, amount } = p.data;
+  const pros = await activePros(db, shopId);
+  return db.system(async (q) => {
+    const plan = await q.one('select id, name, price_cents, max_professionals from plans where id = $1', [planId]);
+    if (!plan) throw invalid('Plano não encontrado.');
+    const s = await q.one('select * from saas_subscriptions where shop_id = $1 for update', [shopId]);
+    if (!s) throw notFound();
+    if (plan.max_professionals && pros > plan.max_professionals) throw invalid(`Esse negócio tem ${pros} profissionais ativos e o plano ${plan.name} permite ${plan.max_professionals}. Escolha um plano maior ou desative profissionais antes.`);
+    const now = clock.now();
+    const paidEnd = s.current_period_end && new Date(s.current_period_end) > now ? new Date(s.current_period_end) : now;
+    const end = addMonths(paidEnd, months);
+    const first = !(await q.one(`select 1 from saas_payments where shop_id = $1 and status = 'confirmed'`, [shopId]));
+    await q.exec(`update saas_subscriptions set status = 'active', plan_id = $2, price_cents = $3, current_period_end = $4, grace_until = null,
+      cancel_at_period_end = false, pending_plan_id = null, canceled_at = null, provider = coalesce(provider, 'pix_manual'), updated_at = now() where id = $1`,
+      [s.id, plan.id, Math.round(amount / months), end]);
+    await q.exec(`insert into saas_payments (subscription_id, shop_id, plan_id, kind, amount_cents, period_start, period_end, due_at, status, provider, paid_at)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,'confirmed','pix_manual',$8)`, [s.id, shopId, plan.id, first ? 'first' : 'renewal', amount, paidEnd, end, now]);
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, meta) values ($1,$2,'admin.pix_registered','subscription',$3)`,
+      [shopId, admin.id, JSON.stringify({ plan: plan.id, months, amount_cents: amount, until: end.toISOString() })]);
+    return { plan: plan.name as string, until: end };
+  });
+}
+
+/** Troca o plano sem cobrar nada (ex.: cliente pediu para subir de plano no meio do mês). */
+export async function changePlan(db: Db, admin: User, shopId: string, planId: unknown) {
+  mustAdmin(admin);
+  if (!z.string().uuid().safeParse(shopId).success) throw notFound();
+  const pros = await activePros(db, shopId);
+  return db.system(async (q) => {
+    const plan = await q.one('select id, name, price_cents, max_professionals from plans where id = $1', [String(planId || '')]);
+    if (!plan) throw invalid('Plano não encontrado.');
+    if (plan.max_professionals && pros > plan.max_professionals) throw invalid(`Esse negócio tem ${pros} profissionais ativos e o plano ${plan.name} permite ${plan.max_professionals}.`);
+    if (!(await q.exec('update saas_subscriptions set plan_id = $2, price_cents = $3, pending_plan_id = null, updated_at = now() where shop_id = $1', [shopId, plan.id, plan.price_cents]))) throw notFound();
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, meta) values ($1,$2,'admin.plan_changed','subscription',$3)`, [shopId, admin.id, JSON.stringify({ plan: plan.id })]);
+    return plan.name as string;
+  });
+}
+
+/** Corta o acesso agora (ex.: não pagou e não vai pagar). Volta registrando um Pix ou estendendo o teste. */
+export async function suspendAccess(db: Db, admin: User, shopId: string) {
+  mustAdmin(admin);
+  if (!z.string().uuid().safeParse(shopId).success) throw notFound();
+  await db.system(async (q) => {
+    const s = await q.one('select id, status, current_period_end from saas_subscriptions where shop_id = $1 for update', [shopId]);
+    if (!s) throw notFound();
+    const now = clock.now();
+    await q.exec(`update saas_subscriptions set status = 'expired', trial_ends_at = case when status = 'trialing' then $2 else trial_ends_at end,
+      current_period_end = case when current_period_end > $2 then $2 else current_period_end end, grace_until = null, updated_at = now() where id = $1`, [s.id, now]);
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, meta) values ($1,$2,'admin.access_suspended','subscription',$3)`, [shopId, admin.id, JSON.stringify({ from: s.status })]);
   });
 }
