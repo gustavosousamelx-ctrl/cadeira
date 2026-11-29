@@ -19,6 +19,9 @@ describe('marcados pelo link', () => {
     assert.match(done.text, /Guardar no meu WhatsApp/);
     assert.ok(done.text.includes('href="https://wa.me/5588999991234?text='), 'link do WhatsApp do próprio cliente');
     assert.match(done.text, /wa\.me\/5588999991234\?text=[^"]*reserva/);
+    const waText = decodeURIComponent(done.text.split('wa.me/5588999991234?text=')[1].split('"')[0]);
+    assert.ok(waText.includes('Para ver, remarcar ou cancelar: http'), 'link da reserva na mensagem');
+    assert.ok(/Para marcar de novo: http\S*\/b\/marcados$/m.test(waText), 'link da barbearia na mensagem: ' + waText);
     const later = await E.req(r.location.split('?')[0]);
     assert.doesNotMatch(later.text, /Guardar no meu WhatsApp/);
     const hoje = await E.req('/app/s/marcados', { cookie: A.cookie });
