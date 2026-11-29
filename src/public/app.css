@@ -510,7 +510,7 @@ code{font-size:12px;background:var(--sunk);padding:1px 5px;border-radius:4px}
 @media (max-width:700px){
   .agbar{gap:8px}
   nav.week{order:3;flex-basis:100%}
-  nav.week a em{display:none}
+  nav.week a em .xl{display:none}
   .datepick{margin-left:auto}
 }
 @media (max-width:520px){.kpi-grid,.grid4{grid-template-columns:1fr}.kpi.hero{grid-column:auto}.sub-card{grid-template-columns:1fr}.sub-card > div:nth-child(2){justify-items:start}.pay-open{grid-template-columns:1fr}}
@@ -656,3 +656,12 @@ button.slot:hover{border-color:var(--brand);color:var(--brand)}
 }
 .kv dd{overflow-wrap:anywhere}
 @media (max-width:600px){.kv.flat{grid-template-columns:minmax(0,1fr);gap:2px 0}}
+
+/* Hoje: marcados pelo link */
+.recent .when{display:grid;justify-items:start;min-width:64px;line-height:1.15}
+.recent .when b{font-size:13px;font-weight:650;color:var(--muted)}
+.recent .when span{font-size:18px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.recent .ago{font-size:12.5px;white-space:nowrap}
+/* Agenda: horário de término embaixo do início */
+.ag-list .t{display:grid;line-height:1.15}
+.ag-list .t small{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}

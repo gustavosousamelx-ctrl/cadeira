@@ -17,7 +17,7 @@ import { signup, login, logout, userFromSession, contextFor, shopsOf, publicShop
 import { NICHES, isNiche, words } from './domain/niches.ts';
 import { deliverSupportNotices, mailerFromEnv, type Mailer } from './lib/mail.ts';
 import { ICON_SVG } from './web/html.ts';
-import { availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber, markReviewRequested, reviewText } from './domain/booking.ts';
+import { recentOnline, availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber, markReviewRequested, reviewText } from './domain/booking.ts';
 import { listServices, saveService, saveServicesBulk, setServiceActive, listPros, savePro, setProActive, saveHours, getHours, addTimeOff, removeTimeOff, upcomingTimeOff, savePage, setPublished } from './domain/catalog.ts';
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
@@ -234,7 +234,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         { label: 'Publicar a página de agendamento', done: false, href: `${b}/comecar?passo=5` },
       ];
     }
-    return c.html(panel.todayPage(ctx, { date, day, nextFree, checklist }, takeFlash(c)));
+    const recent = await recentOnline(db, ctx);
+    return c.html(panel.todayPage(ctx, { date, day, nextFree, checklist, recent }, takeFlash(c)));
   });
   app.get(P('/menu'), async (c) => c.html(panel.menuPage(await ctxOf(c))));
 

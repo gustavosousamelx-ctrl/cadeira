@@ -393,3 +393,15 @@ export async function agendaDay(db: Db, ctx: Ctx, date: string) {
     return { pros, bookings: rows.map((r) => ({ ...r, startMin: toLocal(new Date(r.starts_at), tz).minutes })), hours, off, ownPros };
   });
 }
+
+/** Marcados pelo link nas últimas 48 h e ainda por vir: o dono vê de relance o que entrou sozinho. Barbeiro vê só os dele. */
+export async function recentOnline(db: Db, ctx: Ctx, limit = 8) {
+  const all = can(ctx, 'agenda.all');
+  must(ctx, 'agenda.own');
+  const now = clock.now();
+  return db.tenant(ctx.shop.id, (q) => q.all(`select b.id, b.professional_id, b.starts_at, b.created_at, b.duration_min, c.name customer, p.name pro,
+      (select string_agg(i.name, ' + ' order by i.id) from booking_items i where i.booking_id = b.id) services
+    from bookings b join customers c on c.id = b.customer_id join professionals p on p.id = b.professional_id
+    where b.source = 'online' and b.status in ('confirmed','pending') and b.created_at > now() - interval '48 hours' and b.starts_at >= $1 ${all ? '' : 'and b.professional_id = $3'}
+    order by b.created_at desc limit $2`, all ? [now, limit] : [now, limit, ctx.professionalId]));
+}

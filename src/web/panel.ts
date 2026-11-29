@@ -96,7 +96,7 @@ function timeline(ctx: Ctx, day: any, now: number) {
 }
 
 /* ---------- Hoje ---------- */
-export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { name: string; time: string | null }[]; checklist: { label: string; done: boolean; href: string }[] | null }, f: Flash) {
+export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { name: string; time: string | null }[]; checklist: { label: string; done: boolean; href: string }[] | null; recent?: any[] }, f: Flash) {
   const base = `/app/s/${ctx.shop.slug}`;
   const now = toLocal(clock.now(), ctx.shop.timezone).minutes;
   const live = d.day.bookings.filter((b: any) => b.status !== 'cancelled');
@@ -129,11 +129,18 @@ export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { nam
     : closed
       ? h`<section class="now-card idle"><div class="now-main"><span class="tag">Agora</span><span class="now-name">Expediente encerrado</span><span class="now-svc">${done.length ? `${done.length} ${done.length === 1 ? 'atendimento' : 'atendimentos'} hoje. ` : ''}Confira como está a agenda de amanhã.</span></div><div class="now-side"><a class="btn primary" href="${base}/agenda?date=${addDays(d.date, 1)}">${ICON.agenda} Agenda de amanhã</a></div></section>`
       : h`<section class="now-card idle"><div class="now-main"><span class="tag">Agora</span><span class="now-name">Agenda livre pelo resto do dia</span><span class="now-svc">Encaixe alguém ou aproveite para organizar a casa.</span></div><div class="now-side"><a class="btn primary" href="${base}/novo">${ICON.plus} Novo horário</a></div></section>`;
+
+  // marcados pelo link nas últimas 48 h: o que entrou sozinho, com dia e hora bem à vista
+  const ago = (t: string) => { const m = Math.max(1, Math.round((clock.now().getTime() - new Date(t).getTime()) / 60000)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : 'ontem'; };
+  const when = (t: string) => { const l = toLocal(new Date(t), ctx.shop.timezone); const x = new Date(l.date + 'T12:00:00Z'); return { d: l.date === d.date ? 'Hoje' : l.date === addDays(d.date, 1) ? 'Amanhã' : `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][x.getUTCDay()]} ${l.date.slice(8, 10)}/${l.date.slice(5, 7)}`, t: hhmm(l.minutes) }; };
+  const recent = d.recent?.length ? h`<section class="block recent"><div class="block-head"><h2>Marcados pelo link</h2><span class="muted">últimas 48 h</span></div>
+      <ul class="rows">${d.recent.map((b: any) => { const w = when(b.starts_at); return h`<li class="row" style="--pc:${pc(b.professional_id)}"><a class="row-main" href="${base}/reserva/${b.id}"><span class="when"><b>${w.d}</b><span>${w.t}</span></span><span class="who"><b>${b.customer}</b><small>${b.services} · ${b.pro.split(' ')[0]}</small></span></a><span class="ago muted">${ago(b.created_at)}</span></li>`; })}</ul></section>` : '';
   return layout(ctx, 'hoje', `${hello}, ${ctx.user.name.split(' ')[0]}`, h`
     ${d.checklist ? h`<section class="block onboarding"><div class="block-head"><h2>Para começar a receber agendamentos</h2><span class="muted">${d.checklist.filter((c) => c.done).length} de ${d.checklist.length}</span></div>
       <ol class="steps">${d.checklist.map((c) => h`<li class="${c.done ? 'done' : ''}"><span class="tick">${c.done ? ICON.check : ''}</span><a href="${c.href}">${c.label}</a></li>`)}</ol></section>` : ''}
     <p class="date-line">${dayLabel(d.date)}</p>
     ${nowCard}
+    ${recent}
     ${late.length ? h`<div class="flash warn">${late.length === 1 ? '1 horário já passou e ainda não foi marcado' : `${late.length} horários já passaram e ainda não foram marcados`} como atendido ou falta. Resolva na lista abaixo.</div>` : ''}
     <div class="summary-line">
       <div><span class="k">Na fila</span><b>${pending.length}</b></div>
@@ -175,7 +182,7 @@ export function agendaPage(ctx: Ctx, date: string, day: any, f: Flash, week: { d
   const DOW3 = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const nav = h`<div class="agbar">
     <div class="segnav"><a href="?date=${addDays(date, -7)}" aria-label="Semana anterior">${ICON.left}</a><a href="?date=${nowL.date}" class="${date === nowL.date ? 'on' : ''}">Hoje</a><a href="?date=${addDays(date, 7)}" aria-label="Próxima semana">${ICON.right}</a></div>
-    <nav class="week" aria-label="Dias da semana">${week.map((w) => { const x = new Date(w.date + 'T12:00:00Z'); return h`<a href="?date=${w.date}" class="${w.date === date ? 'on' : ''} ${w.date === nowL.date ? 'today' : ''}" ${w.date === date ? raw('aria-current="date"') : ''}><small>${DOW3[x.getUTCDay()]}</small><b>${x.getUTCDate()}</b><em>${w.n ? `${w.n} ${w.n === 1 ? 'horário' : 'horários'}` : '—'}</em></a>`; })}</nav>
+    <nav class="week" aria-label="Dias da semana">${week.map((w) => { const x = new Date(w.date + 'T12:00:00Z'); return h`<a href="?date=${w.date}" class="${w.date === date ? 'on' : ''} ${w.date === nowL.date ? 'today' : ''}" ${w.date === date ? raw('aria-current="date"') : ''}><small>${DOW3[x.getUTCDay()]}</small><b>${x.getUTCDate()}</b><em>${w.n ? h`${w.n}<span class="xl"> ${w.n === 1 ? 'horário' : 'horários'}</span>` : '—'}</em></a>`; })}</nav>
     <form method="get" class="datepick"><label class="sr" for="dt">Ir para data</label><input id="dt" type="date" name="date" value="${date}" class="input sm"><button class="btn sm">Ir</button></form></div>`;
   const grid = h`<div class="ag" style="--cols:${day.pros.length}">
     <div class="ag-head"><div></div>${day.pros.map((p: any) => h`<div style="--pc:${proColor(day.pros, p.id)}"><span class="ava pc">${initials(p.name)}</span><span class="hn"><b>${p.name}</b><small>${vis.filter((b: any) => b.professional_id === p.id && b.status !== 'no_show').length} horários</small></span></div>`)}</div>
@@ -188,7 +195,7 @@ export function agendaPage(ctx: Ctx, date: string, day: any, f: Flash, week: { d
         ${date === nowL.date && nowL.minutes > start && nowL.minutes < end ? h`<i class="ag-now" style="top:${Y(nowL.minutes)}px"></i>` : ''}
       </div>`)}
     </div></div>`;
-  const list = h`<ul class="rows ag-list">${vis.length ? vis.map((b: any) => h`<li class="row"><a class="row-main" href="${base}/reserva/${b.id}"><span class="t">${hhmm(b.startMin)}</span><span class="who"><b>${b.customer}</b><small>${b.services} · ${day.pros.find((p: any) => p.id === b.professional_id)?.name.split(' ')[0] ?? ''}</small></span></a>${chip(b.status)}</li>`) : h`<li class="empty">Nenhum horário marcado neste dia.</li>`}</ul>`;
+  const list = h`<ul class="rows ag-list">${vis.length ? vis.map((b: any) => h`<li class="row"><a class="row-main" href="${base}/reserva/${b.id}"><span class="t">${hhmm(b.startMin)}<small>até ${hhmm(b.startMin + b.duration_min)}</small></span><span class="who"><b>${b.customer}</b><small>${b.services} · ${day.pros.find((p: any) => p.id === b.professional_id)?.name.split(' ')[0] ?? ''}${b.source === 'online' ? ' · pelo link' : ''}</small></span></a>${chip(b.status)}</li>`) : h`<li class="empty">Nenhum horário marcado neste dia.</li>`}</ul>`;
   return layout(ctx, 'agenda', dayLabel(date), h`${nav}${day.pros.length ? h`<div class="ag-wrap">${grid}</div>${list}` : h`<p class="empty">Nenhum profissional ativo.</p>`}`, f, h`<a class="btn primary" href="${base}/novo?date=${date}">${ICON.plus} Novo horário</a>`);
 }
 
