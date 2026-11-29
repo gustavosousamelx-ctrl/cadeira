@@ -72,8 +72,8 @@ void retrySupport();
 // O próprio servidor visita o endereço público a cada 10 min para não dormir. KEEP_AWAKE=0 desliga.
 const publicUrl = process.env.RENDER_EXTERNAL_URL;
 if (publicUrl && process.env.KEEP_AWAKE !== '0') {
-  setInterval(() => { fetch(publicUrl + '/saude', { signal: AbortSignal.timeout(30_000) }).catch(() => {}); }, 10 * 60_000).unref();
-  console.log('Mantendo o servidor acordado: visita ' + publicUrl + '/saude a cada 10 min');
+  setInterval(() => { fetch(publicUrl + '/vivo', { signal: AbortSignal.timeout(30_000) }).catch(() => {}); }, 10 * 60_000).unref();
+  console.log('Mantendo o servidor acordado: visita ' + publicUrl + '/vivo a cada 10 min');
 }
 console.log(mailer.id === 'resend' ? 'E-mail: Resend' : 'E-mail: sem provedor (configure RESEND_API_KEY e MAIL_FROM para enviar recuperação de senha)');
 if (process.env.NODE_ENV === 'production' && !process.env.PUBLIC_HOST && !process.env.RENDER_EXTERNAL_HOSTNAME) console.warn('Atenção: defina PUBLIC_HOST (ex.: cadeira.app). Sem ele, os links por e-mail não são enviados.');

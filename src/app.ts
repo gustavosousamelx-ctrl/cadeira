@@ -809,6 +809,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/termos', (c) => c.html(site.termsPage(!!c.get('user'))));
   app.get('/privacidade', (c) => c.html(site.privacyPage(!!c.get('user'))));
   // verificação de saúde para a hospedagem (sem dados sensíveis)
+  // só mantém o servidor acordado, sem tocar no banco (o banco grátis do Neon dorme quando ninguém usa)
+  app.get('/vivo', (c) => c.text('ok'));
   app.get('/saude', async (c) => { await db.system((q) => q.one('select 1 ok')); return c.json({ ok: true }); });
 
   /* ---------- páginas de cada nicho no site (a home continua focada em barbearia) ---------- */
