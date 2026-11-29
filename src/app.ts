@@ -431,7 +431,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       if (!member) return null;
     }
     const [services, pros, hours] = await db.tenant(shop.id, async (q) => [
-      await q.all('select id, name, description, duration_min, price_cents from services where active order by sort, name'),
+      await q.all('select id, name, description, duration_min, price_cents, main from services where active order by sort, name'),
       await q.all('select p.id, p.name, p.title, extract(epoch from ph.updated_at)::bigint photo_v from professionals p left join professional_photos ph on ph.professional_id = p.id where p.active order by p.sort, p.name'),
       await q.all('select professional_id, weekday, start_min, end_min from working_hours order by weekday, start_min'),
     ]);

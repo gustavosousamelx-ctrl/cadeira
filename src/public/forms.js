@@ -39,3 +39,10 @@
     slugInput.form?.addEventListener('submit', apply);
   }
 })();
+
+// serviço principal (rádio): tocar de novo no escolhido desmarca
+(() => {
+  let was = null;
+  document.addEventListener('pointerdown', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); was = i && i.checked ? i : null; });
+  document.addEventListener('click', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); if (i && i === was) { was = null; setTimeout(() => { i.checked = false; }, 0); } });
+})();

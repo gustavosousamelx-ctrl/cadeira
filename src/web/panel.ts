@@ -337,19 +337,20 @@ const svcFields = (x: any, id: string, ph = 'Pigmentação') => h`
   <div class="field span2"><label for="sn-${id}">Nome</label><input class="input" id="sn-${id}" name="name" value="${x?.name ?? ''}" required maxlength="60" placeholder="Ex.: ${ph}"></div>
   <div class="field span2"><label for="sd-${id}">Descrição curta</label><input class="input" id="sd-${id}" name="description" value="${x?.description ?? ''}" maxlength="140" placeholder="Aparece embaixo do nome na página"></div>
   <div class="field"><label for="su-${id}">Duração</label><div class="affix"><input class="input" id="su-${id}" name="duration" type="number" min="5" max="480" step="5" value="${x?.duration_min ?? 30}" required><span>min</span></div></div>
-  <div class="field"><label for="sp-${id}">Preço</label><div class="affix pre"><span>R$</span><input class="input" id="sp-${id}" name="price" inputmode="decimal" value="${x ? real(x.price_cents) : ''}" placeholder="0,00" required></div></div>`;
+  <div class="field"><label for="sp-${id}">Preço</label><div class="affix pre"><span>R$</span><input class="input" id="sp-${id}" name="price" inputmode="decimal" value="${x ? real(x.price_cents) : ''}" placeholder="0,00" required></div></div>
+  <label class="inline span2"><input type="checkbox" name="main" value="1" ${x?.main ? 'checked' : ''}> <span><b>Serviço principal:</b> o cliente escolhe só um deles por vez (como os cortes). Os outros, como barba e sobrancelha, podem ser somados.</span></label>`;
 export function servicesPage(ctx: Ctx, list: any[], f: Flash) {
   const base = `/app/s/${ctx.shop.slug}/servicos`, ph = words(ctx.shop.niche).ph.service;
   const active = list.filter((x) => x.active), archived = list.filter((x) => !x.active);
   const item = (x: any) => h`<li class="item ${x.active ? '' : 'off'}">
     <details>
-      <summary><span class="who"><b>${x.name}</b><small>${x.description || 'Sem descrição'}</small></span><span class="meta">${x.duration_min} min</span><span class="money">${brl(x.price_cents)}</span><span class="edit">Editar</span></summary>
+      <summary><span class="who"><b>${x.name}</b><small>${x.description || 'Sem descrição'}</small></span><span class="meta">${x.main ? 'Principal · ' : ''}${x.duration_min} min</span><span class="money">${brl(x.price_cents)}</span><span class="edit">Editar</span></summary>
       <form method="post" action="${base}/${x.id}" class="editor grid2">${svcFields(x, x.id, ph)}
         <div class="row-btns span2"><button class="btn primary sm">Salvar</button><button class="btn sm ghost" formaction="${base}/${x.id}/${x.active ? 'arquivar' : 'reativar'}" formnovalidate>${x.active ? 'Arquivar serviço' : 'Voltar a oferecer'}</button></div>
       </form>
     </details></li>`;
   return layout(ctx, 'servicos', 'Serviços e preços', h`
-    <p class="lead">É esta lista que o cliente vê. Quando ele escolhe mais de um serviço, os tempos e valores somam na agenda.</p>
+    <p class="lead">É esta lista que o cliente vê. Quando ele escolhe mais de um serviço, os tempos e valores somam na agenda. Dos marcados como principal (os cortes, por exemplo), ele escolhe só um.</p>
     <ul class="items">${active.map(item)}</ul>
     <details class="add"><summary class="btn">${ICON.plus} Adicionar serviço</summary>
       <form method="post" action="${base}" class="block grid2">${svcFields(null, 'novo', ph)}<div class="row-btns span2"><button class="btn primary sm">Adicionar</button></div></form></details>

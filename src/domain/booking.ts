@@ -39,8 +39,11 @@ export async function quote(q: Q, serviceIds: string[]): Promise<Quote> {
   if (!ids.length || ids.length > 5) throw invalid('Escolha de 1 a 5 serviços.');
   // id malformado (link antigo ou adulterado) vira mensagem, não erro de banco
   if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) throw invalid('Algum serviço escolhido não está mais disponível.');
-  const rows = await q.all('select id, name, duration_min, price_cents, sort from services where id = any($1::uuid[]) and active order by sort, name', [ids]);
+  const rows = await q.all('select id, name, duration_min, price_cents, sort, main from services where id = any($1::uuid[]) and active order by sort, name', [ids]);
   if (rows.length !== ids.length) throw invalid('Algum serviço escolhido não está mais disponível.');
+  // serviço principal (como os cortes): só um por agendamento
+  const mains = rows.filter((r) => r.main);
+  if (mains.length > 1) throw invalid(`Escolha só um destes: ${mains.map((r) => r.name).join(' ou ')}.`);
   return { items: rows as Quote['items'], durationMin: rows.reduce((s, r) => s + r.duration_min, 0), priceCents: rows.reduce((s, r) => s + r.price_cents, 0) };
 }
 

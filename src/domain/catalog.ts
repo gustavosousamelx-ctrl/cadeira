@@ -19,20 +19,22 @@ const serviceSchema = z.object({
   description: z.string().trim().max(140).default(''),
   duration: z.coerce.number().int().min(5).max(480).refine((n) => n % 5 === 0, 'Use múltiplos de 5 minutos.'),
   price: money,
+  // checkbox: vem "1" quando marcado; ausente quando não
+  main: z.preprocess((v) => v === '1' || v === 'on' || v === true, z.boolean()).default(false),
 });
 export const listServices = (db: Db, shopId: string, onlyActive = false) =>
-  db.tenant(shopId, (q) => q.all(`select id, name, description, duration_min, price_cents, active, sort from services ${onlyActive ? 'where active' : ''} order by active desc, sort, name`));
+  db.tenant(shopId, (q) => q.all(`select id, name, description, duration_min, price_cents, active, sort, main from services ${onlyActive ? 'where active' : ''} order by active desc, sort, name`));
 export async function saveService(db: Db, ctx: Ctx, id: string | null, raw: unknown) {
   must(ctx, 'catalog.manage');
   const p = serviceSchema.safeParse(raw); if (!p.success) throw invalid(first(p.error));
   const s = p.data;
   return db.tenant(ctx.shop.id, async (q) => {
     if (id) {
-      if (!uuid.safeParse(id).success || !(await q.exec('update services set name=$2, description=$3, duration_min=$4, price_cents=$5 where id=$1', [id, s.name, s.description, s.duration, s.price]))) throw notFound();
+      if (!uuid.safeParse(id).success || !(await q.exec('update services set name=$2, description=$3, duration_min=$4, price_cents=$5, main=$6 where id=$1', [id, s.name, s.description, s.duration, s.price, s.main]))) throw notFound();
       await audit(q, ctx, 'service.updated', 'service', id, { price_cents: s.price, duration_min: s.duration });
       return id;
     }
-    const r = await q.one('insert into services (shop_id, name, description, duration_min, price_cents, sort) values ($1,$2,$3,$4,$5,(select coalesce(max(sort),0)+1 from services)) returning id', [ctx.shop.id, s.name, s.description, s.duration, s.price]);
+    const r = await q.one('insert into services (shop_id, name, description, duration_min, price_cents, sort, main) values ($1,$2,$3,$4,$5,(select coalesce(max(sort),0)+1 from services),$6) returning id', [ctx.shop.id, s.name, s.description, s.duration, s.price, s.main]);
     await audit(q, ctx, 'service.created', 'service', r!.id);
     return r!.id as string;
   });

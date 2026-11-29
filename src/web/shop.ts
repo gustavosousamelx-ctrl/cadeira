@@ -113,10 +113,14 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
   const err = extra.error ? h`<div class="alert" role="alert">${extra.error}</div>` : '';
   if (!sel.s.length || (!sel.p && !sel.pro && !extra.quote)) {
     step = 1;
-    body = h`<h2>Escolha o serviço</h2>${err}<p class="hint">Pode marcar mais de um. Tempo e valor somam.</p>
+    // principais (como os cortes) viram escolha única; os demais somam
+    const mains = d.services.filter((x) => x.main), extras = d.services.filter((x) => !x.main);
+    const row = (x: any, type: 'radio' | 'checkbox') => h`<li><label class="item"><input type="${type}" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
+          <span class="box">${ICON.check}</span><span class="what"><span class="nm">${x.name}</span>${x.description ? h`<span class="ds">${x.description}</span>` : ''}<span class="du">${ICON.clock}${x.duration_min} min</span></span><span class="pr">${brl(x.price_cents)}</span></label></li>`;
+    body = h`<h2>Escolha o serviço</h2>${err}<p class="hint">${mains.length ? 'Escolha um principal e, se quiser, some outros. Tempo e valor somam.' : 'Pode marcar mais de um. Tempo e valor somam.'}</p>
       <form method="get" action="${base}" class="menu-form">
-        <ul class="menu">${d.services.map((x) => h`<li><label class="item"><input type="checkbox" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
-          <span class="box">${ICON.check}</span><span class="what"><span class="nm">${x.name}</span>${x.description ? h`<span class="ds">${x.description}</span>` : ''}<span class="du">${ICON.clock}${x.duration_min} min</span></span><span class="pr">${brl(x.price_cents)}</span></label></li>`)}</ul>
+        ${mains.length ? h`<fieldset class="mgroup"><legend>Principal <small>escolha um</small></legend><ul class="menu">${mains.map((x) => row(x, 'radio'))}</ul></fieldset>
+        ${extras.length ? h`<fieldset class="mgroup"><legend>Adicionais <small>pode somar</small></legend><ul class="menu">${extras.map((x) => row(x, 'checkbox'))}</ul></fieldset>` : ''}` : h`<ul class="menu">${d.services.map((x) => row(x, 'checkbox'))}</ul>`}
         <input type="hidden" name="pro" value="1">
         <div class="bar"><span class="hint">Escolha ao menos um serviço</span><button class="btn primary">Continuar</button></div>
       </form>`;
