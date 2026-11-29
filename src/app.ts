@@ -21,6 +21,7 @@ import { availability, availabilityRange, quote, createBooking, changeStatus, ag
 import { listServices, saveService, saveServicesBulk, setServiceActive, listPros, savePro, setProActive, saveHours, getHours, addTimeOff, removeTimeOff, upcomingTimeOff, savePage, setPublished } from './domain/catalog.ts';
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
+import QRCode from 'qrcode';
 import * as shopView from './web/shop.ts';
 import * as billingView from './web/billing.ts';
 import * as adminView from './web/admin.ts';
@@ -409,6 +410,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await c.req.parseBody();
     await saveImage(db, ctx, b.kind, b.file);
     return go(c, `/app/s/${ctx.shop.slug}/pagina#imagens`, { ok: 'saved' });
+  });
+  // cartaz para imprimir com o QR Code do link de agendamento
+  app.get(P('/pagina/cartaz'), async (c) => {
+    const ctx = await ctxOf(c); must(ctx, 'page.manage');
+    const url = abs(c, `/b/${ctx.shop.slug}`);
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
+    return c.html(String(panel.posterPage(ctx.shop, url, svg)));
   });
   app.post(P('/pagina/imagem/remover'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await removeImage(db, ctx, f.kind); return go(c, `/app/s/${ctx.shop.slug}/pagina#imagens`, { ok: 'saved' }); });
   app.post(P('/pagina/despublicar'), async (c) => { const ctx = await ctxOf(c); await setPublished(db, ctx, false); return go(c, `/app/s/${ctx.shop.slug}/pagina`, { ok: 'unpublished' }); });

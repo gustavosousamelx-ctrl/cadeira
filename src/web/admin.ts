@@ -11,7 +11,7 @@ const FEATURE: Record<string, string> = { caixa: 'Caixa e comandas', clientes: '
 export const featureLabel = (f: string) => FEATURE[f] ?? f;
 
 function layout(u: User, active: string, title: string, content: Safe, f: { ok?: string; err?: string } = {}) {
-  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Barbearias', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['auditoria', 'Auditoria', 'page']];
+  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Negócios', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['auditoria', 'Auditoria', 'page']];
   return doc({ title: `${title} · Admin ${PLATFORM.name}`, css: ['app.css'], body: h`<div class="shell admin">
     <aside class="side"><a class="brand" href="/admin">${LOGO}<span>${PLATFORM.name}</span></a>
       <div class="shopbox"><b>Administração</b><small>${u.email}</small></div>
@@ -24,13 +24,13 @@ function layout(u: User, active: string, title: string, content: Safe, f: { ok?:
 export function overview(u: User, m: any, f: any) {
   const conv = m.convEnded ? Math.round((m.convConverted / m.convEnded) * 100) : null;
   return layout(u, '', 'Visão geral', h`
-    <p class="lead">Barbearias de demonstração ficam fora destes números.</p>
+    <p class="lead">Negócios de demonstração ficam fora destes números.</p>
     <div class="kpi-grid">
       <div class="kpi hero"><span class="k">Receita recorrente (MRR) contratada</span><b>${brl(m.mrr)}</b><small>${m.paying} ${m.paying === 1 ? 'assinatura ativa ou em atraso' : 'assinaturas ativas ou em atraso'}</small></div>
       <div class="kpi"><span class="k">ARR estimado</span><b>${brl(m.arr)}</b><small>Projeção: MRR × 12</small></div>
       <div class="kpi"><span class="k">Recebido neste mês</span><b>${brl(m.received)}</b><small>${m.receivedN} cobranças pagas</small></div>
       <div class="kpi"><span class="k">Cobranças em aberto</span><b>${brl(m.open)}</b><small>${m.openN} aguardando, vencidas ou recusadas</small></div>
-      <div class="kpi"><span class="k">Testes em andamento</span><b>${m.trialsActive}</b><small>${m.shops} barbearias no total · ${m.shopsMonth} novas no mês</small></div>
+      <div class="kpi"><span class="k">Testes em andamento</span><b>${m.trialsActive}</b><small>${m.shops} negócios no total · ${m.shopsMonth} novos no mês</small></div>
       <div class="kpi"><span class="k">Conversão de testes (30 dias)</span><b>${conv == null ? '—' : conv + '%'}</b><small>${m.convEnded ? `${m.convConverted} de ${m.convEnded} testes encerrados` : 'Nenhum teste terminou ainda'}</small></div>
       <div class="kpi"><span class="k">Novas assinaturas no mês</span><b>${m.newSubs}</b><small>Primeiro pagamento confirmado</small></div>
       <div class="kpi"><span class="k">Cancelamentos no mês</span><b>${m.cancels}</b><small>Assinaturas encerradas</small></div>
@@ -39,12 +39,12 @@ export function overview(u: User, m: any, f: any) {
 }
 
 export function shopsPage(u: User, list: any[], q: { q?: string; status?: string }, f: any) {
-  return layout(u, 'barbearias', 'Barbearias', h`
+  return layout(u, 'barbearias', 'Negócios', h`
     <form class="filters" method="get"><input class="input" name="q" value="${q.q ?? ''}" placeholder="Nome, endereço ou e-mail do dono" aria-label="Buscar">
       <select class="input" name="status" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(SUB_LABEL).map(([k, l]) => h`<option value="${k}" ${q.status === k ? 'selected' : ''}>${l}</option>`)}</select><button class="btn">Filtrar</button></form>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table class="tbl"><thead><tr><th>Barbearia</th><th>Dono</th><th>Plano</th><th>Situação</th><th>Vence / teste até</th><th class="r">Mensalidade</th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table class="tbl"><thead><tr><th>Negócio</th><th>Dono</th><th>Plano</th><th>Situação</th><th>Vence / teste até</th><th class="r">Mensalidade</th></tr></thead><tbody>
     ${list.length ? list.map((s) => h`<tr><td><a href="/admin/barbearias/${s.id}"><b>${s.name}</b></a><small class="muted">/b/${s.slug}${s.is_demo ? ' · demonstração' : ''}</small></td><td>${s.owner_email ?? '—'}</td><td>${s.plan_name ?? '—'}</td><td>${subChip(s.status)}</td>
-      <td>${s.status === 'trialing' || s.status === 'expired' && !s.current_period_end ? day(s.trial_ends_at) : day(s.current_period_end)}</td><td class="r">${s.price_cents ? brl(s.price_cents) : '—'}</td></tr>`) : h`<tr><td colspan="6" class="muted">Nenhuma barbearia encontrada.</td></tr>`}
+      <td>${s.status === 'trialing' || s.status === 'expired' && !s.current_period_end ? day(s.trial_ends_at) : day(s.current_period_end)}</td><td class="r">${s.price_cents ? brl(s.price_cents) : '—'}</td></tr>`) : h`<tr><td colspan="6" class="muted">Nenhum negócio encontrado.</td></tr>`}
     </tbody></table></div>`, f);
 }
 
@@ -59,7 +59,7 @@ export function shopPage(u: User, d: any, f: any) {
       </section>
       <section class="block"><h2>Uso</h2><dl class="kv flat"><dt>Dono</dt><dd>${d.owner?.name} · ${d.owner?.email}</dd><dt>Endereço</dt><dd><a href="/b/${d.shop.slug}" target="_blank" rel="noopener">/b/${d.shop.slug}</a> ${d.shop.published ? '' : '(não publicada)'}</dd>
         <dt>Profissionais ativos</dt><dd>${d.counts.pros}</dd><dt>Serviços ativos</dt><dd>${d.counts.services}</dd><dt>Agendamentos (30 dias)</dt><dd>${d.counts.bookings30}</dd><dt>Clientes cadastrados</dt><dd>${d.counts.customers}</dd><dt>Criada em</dt><dd>${day(d.shop.created_at)}</dd></dl>
-        <p class="hint">Dados pessoais dos clientes da barbearia não aparecem aqui.</p></section>
+        <p class="hint">Dados pessoais dos clientes do negócio não aparecem aqui.</p></section>
     </div>
     <section class="block"><h2>Cobranças</h2>${paymentsTable(d.payments)}</section>`, f);
 }
@@ -116,7 +116,7 @@ export function supportPage(u: User, rows: any[], f: any) {
 export function auditPage(u: User, rows: any[]) {
   return layout(u, 'auditoria', 'Auditoria', h`
     <p class="lead">Ações administrativas, de assinatura e de acesso. Registros não podem ser editados pelo painel.</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table class="tbl"><thead><tr><th>Quando</th><th>Ação</th><th>Barbearia</th><th>Quem</th><th>Detalhes</th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table class="tbl"><thead><tr><th>Quando</th><th>Ação</th><th>Negócio</th><th>Quem</th><th>Detalhes</th></tr></thead><tbody>
     ${rows.map((r) => h`<tr><td>${dt(r.at)}</td><td><code>${r.action}</code></td><td>${r.shop ?? '—'}</td><td>${r.email ?? 'sistema'}</td><td><small class="muted">${JSON.stringify(r.meta).slice(0, 140)}</small></td></tr>`)}
     </tbody></table></div>`);
 }

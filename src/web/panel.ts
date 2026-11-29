@@ -494,7 +494,7 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = pu
       <button class="btn sm">Salvar aviso</button>
       <p class="hint">Vai para o e-mail do proprietário e dos gerentes. Horários marcados no balcão não geram aviso.</p>
     </form>
-    ${spreadGuide(bookUrl, w)}
+    ${spreadGuide(bookUrl, w, `/app/s/${s.slug}/pagina/cartaz`)}
     ${nicheForm(`/app/s/${s.slug}/pagina/nicho`, s.niche)}
     ${imagesBlock(s.slug, imgs)}
     <form method="post" action="/app/s/${s.slug}/pagina" class="form">
@@ -524,7 +524,7 @@ export function pageSettings(ctx: Ctx, f: Flash, publicUrl: string, bookUrl = pu
 }
 
 /** Divulgar o link de agendamento: passos curtos, sem prometer integração (os menus do Instagram e do Google mudam). */
-function spreadGuide(url: string, w: ReturnType<typeof words>) {
+function spreadGuide(url: string, w: ReturnType<typeof words>, poster: string) {
   return h`<section class="block spread" id="divulgar"><h2>Divulgar seu link</h2>
     <p class="hint">É por este endereço que os clientes marcam sozinhos. Quanto mais lugares ele estiver, menos horário fica no telefone.</p>
     <div class="ob-url"><label class="sr" for="bl">Link de agendamento</label><input class="input sel" id="bl" value="${url}" readonly><button type="button" class="btn sm" data-copy="bl" hidden>Copiar link</button></div>
@@ -532,7 +532,7 @@ function spreadGuide(url: string, w: ReturnType<typeof words>) {
       <li><b>Instagram:</b> Editar perfil → Links → Adicionar link externo, e cole o link. Em perfil comercial, se aparecer a opção de botão de ação (como “Reservar”), escolha a opção de link próprio e cole o mesmo endereço.</li>
       <li><b>Google (Perfil da Empresa / Google Maps):</b> pesquise o nome ${w.da} no Google ou no Maps, com a conta que administra o perfil, e toque em Editar perfil. Procure “Links de agendamento” (pode aparecer como “Agendamentos”) e cole o link. Os nomes dos menus podem variar.</li>
       <li><b>WhatsApp Business:</b> em Configurações → Ferramentas comerciais → Perfil comercial, cole o link no campo de site. Na mensagem de saudação automática, inclua algo como “Para marcar seu horário: ${url}”.</li>
-      <li><b>Balcão e cartão:</b> imprima o endereço em um cartaz no balcão, no espelho ou no cartão de visita.</li>
+      <li><b>Balcão e espelho:</b> imprima o cartaz com QR Code e cole no balcão ou no espelho. O cliente aponta a câmera e já cai na página. <a class="btn sm" href="${poster}" target="_blank" rel="noopener">Abrir cartaz para imprimir</a></li>
     </ol></section>`;
 }
 /** "Com 40%, um corte de R$ 45,00 dá R$ 18,00 para ele e R$ 27,00 para a barbearia." (exemplo do nicho) */
@@ -547,4 +547,45 @@ export function nicheForm(action: string, current: string, next?: string) {
     <button class="btn sm">Salvar tipo</button>
     <p class="hint" id="ni-h">Muda as palavras do painel e da página (hoje, quem atende aparece como “${words(current).pro}”). Seus serviços e preços continuam como estão.</p>
   </form>`;
+}
+
+/** Cartaz para imprimir: nome, QR Code do link de agendamento e o endereço escrito. Página avulsa, pronta para A4. */
+export function posterPage(s: { name: string; slug: string; theme: any }, url: string, qrSvg: string) {
+  const t = resolveTheme(s.theme);
+  return h`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartaz para imprimir · ${s.name}</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Geist:wght@400;600&amp;display=swap">
+<style>
+  @page{size:A4;margin:0}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E7E3;font-family:Geist,system-ui,sans-serif;color:#141414;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{display:flex;gap:12px;align-items:center;justify-content:center;padding:14px 16px;flex-wrap:wrap}
+  .bar a,.bar button{font:600 15px Geist,system-ui,sans-serif;padding:10px 16px;border-radius:10px;border:1px solid #CFCBC4;background:#fff;color:#141414;text-decoration:none;cursor:pointer}
+  .bar button{background:#141414;color:#fff;border-color:#141414}
+  .sheet{width:min(210mm,100%);aspect-ratio:210/297;margin:0 auto 24px;background:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;box-shadow:0 2px 18px rgba(0,0,0,.12)}
+  .top{width:100%;background:${t.accent};color:${t.onAccent};padding:9% 8% 7%}
+  .top small{display:block;font-size:clamp(13px,2.4vw,20px);letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+  .top h1{margin:.25em 0 0;font:800 clamp(30px,7vw,64px)/1.02 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em}
+  .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5% 8%;gap:4%}
+  .mid p{margin:0;font:700 clamp(20px,4.4vw,40px)/1.15 'Bricolage Grotesque',system-ui,sans-serif}
+  .qr{width:min(58%,300px);aspect-ratio:1;padding:3%;border:3px solid ${t.accent};border-radius:18px}
+  .qr svg{display:block;width:100%;height:100%}
+  .how{font-size:clamp(14px,2.6vw,22px);color:#444}
+  .foot{width:100%;padding:4% 6% 6%;font-size:clamp(13px,2.3vw,19px);color:#333;word-break:break-all}
+  .foot b{display:block;font-size:clamp(15px,2.8vw,24px);color:#141414}
+  @media print{body{background:#fff}.bar{display:none}.sheet{width:210mm;height:297mm;margin:0;box-shadow:none;aspect-ratio:auto}}
+</style></head><body>
+<div class="bar"><a href="/app/s/${s.slug}/pagina#divulgar">Voltar</a><button type="button" data-print>Imprimir</button></div>
+<main class="sheet">
+  <div class="top"><small>Agende seu horário</small><h1>${s.name}</h1></div>
+  <div class="mid">
+    <p>Marque pelo celular, sem esperar resposta</p>
+    <div class="qr" role="img" aria-label="QR Code do link de agendamento">${raw(qrSvg)}</div>
+    <div class="how">Abra a câmera do celular e aponte para o código</div>
+  </div>
+  <div class="foot">ou acesse<b>${url.replace(/^https?:\/\//, '')}</b></div>
+</main>
+<script src="/static/panel.js" defer></script>
+</body></html>`;
 }

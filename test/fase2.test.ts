@@ -206,6 +206,6 @@ describe('teste grátis, conciliação, permissões e administração', () => {
     // admin não vê dados pessoais de clientes das barbearias na tela da loja
     const shop = (await E.db.system((q) => q.one(`select id from shops where slug = 'lambda'`)))!;
     const det = await E.req(`/admin/barbearias/${shop.id}`, { cookie: A.cookie });
-    assert.equal(det.status, 200); assert.match(det.text, /Dados pessoais dos clientes da barbearia não aparecem aqui/);
+    assert.equal(det.status, 200); assert.match(det.text, /Dados pessoais dos clientes do negócio não aparecem aqui/);
   });
 });

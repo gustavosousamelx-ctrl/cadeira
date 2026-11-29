@@ -99,3 +99,6 @@
     }, 120_000);
   }
 })();
+
+// cartaz: botão Imprimir
+for (const b of document.querySelectorAll('[data-print]')) b.addEventListener('click', () => window.print());
