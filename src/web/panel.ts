@@ -39,6 +39,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
       <div class="shopbox"><b>${ctx.shop.name}</b><small>${roleLabel(ctx.role, ctx.shop.niche)} · ${ctx.user.name.split(' ')[0]}</small></div>
       <nav class="nav" aria-label="Painel">${links}</nav>
       <div class="side-foot">
+        ${ctx.user.is_platform_admin ? h`<a href="/admin">${ICON.chart}<span>Admin da plataforma</span></a>` : ''}
         <a href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">${ICON.ext}<span>Ver página pública</span></a>
         <form method="post" action="/sair"><button>${ICON.out}<span>Sair</span></button></form>
       </div>
@@ -64,6 +65,7 @@ export function menuPage(ctx: Ctx, f: Flash = {}) {
   return layout(ctx, 'menu', 'Mais', h`<div class="menu-list">
     ${items.filter((i) => i[3]).map(([k, l, i]) => h`<a href="${base}/${k}">${ICON[i]}<span>${l}</span>${ICON.right}</a>`)}
     <a href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">${ICON.ext}<span>Ver página pública</span>${ICON.right}</a>
+    ${ctx.user.is_platform_admin ? h`<a href="/admin">${ICON.chart}<span>Admin da plataforma</span>${ICON.right}</a>` : ''}
     <a href="${base}/senha">${ICON.check}<span>Trocar minha senha</span>${ICON.right}</a>
     <form method="post" action="/sair"><button>${ICON.out}<span>Sair</span></button></form></div>`, f);
 }
