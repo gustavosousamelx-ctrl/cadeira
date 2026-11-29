@@ -615,7 +615,7 @@ a.now-name:hover{text-decoration:underline;text-underline-offset:4px}
 @media (max-width:700px){.ob-head{display:none}.items .ob-svc{grid-template-columns:1fr 1fr}}
 
 /* mudar horário (equipe) e atalho do editor de semana */
-.copy-week{margin-top:10px}
+.copy-week{margin-top:10px;white-space:normal;height:auto;min-height:36px;text-align:left;max-width:100%;justify-self:start}
 .move-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:0 0 12px}
 .move-filter .field{min-width:180px}
 nav.move-days{margin:0 0 14px}
@@ -643,3 +643,16 @@ button.slot:hover{border-color:var(--brand);color:var(--brand)}
 .img-form{display:grid;gap:8px;flex:1 1 240px}
 .img-form .input[type=file]{padding:9px 10px;min-height:0}
 @media (max-width:640px){.img-up,.img-cover{grid-template-columns:minmax(0,1fr)}.img-up .img-prev{max-width:120px}.img-cover .img-prev{max-width:none}}
+
+/* celular: nada passa da largura da tela (achado na varredura de 29/11) */
+.block{grid-template-columns:minmax(0,1fr)}
+.week,.wrow{min-width:0}
+.week,form.hours{grid-template-columns:minmax(0,1fr)}
+@media (max-width:600px){
+  .comm th,.comm th.r{white-space:normal}
+  .comm th.r,.comm td.r{padding-left:10px}
+  .comm{font-size:13px}
+  .wrow .times .input.sm{max-width:108px}
+}
+.kv dd{overflow-wrap:anywhere}
+@media (max-width:600px){.kv.flat{grid-template-columns:minmax(0,1fr);gap:2px 0}}
