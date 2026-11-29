@@ -193,7 +193,10 @@ export function verifyPage(u: User, f: any) {
 
 export function backupPage(u: User, f: any) {
   return layout(u, 'backup', 'Backup', h`<section class="block"><h2>Cópia de segurança</h2>
-    <p>Baixa um arquivo com <b>todos os dados</b> do Cadeira (negócios, agendamentos, clientes, fotos e cobranças). Guarde num lugar seguro, como o Google Drive, e <b>não compartilhe</b>: ele tem dados pessoais de clientes.</p>
+    <p>Baixa um arquivo com <b>todos os dados</b> do Cadeira (negócios, agendamentos, clientes, fotos e cobranças). O arquivo sai <b>trancado com a senha que você escolher</b>. Guarde o arquivo no Google Drive e a senha em outro lugar.</p>
     <p class="hint">Sugestão: baixe 1 vez por semana. O banco do Neon guarda só as últimas 6 horas; este arquivo é a sua garantia se algo der muito errado. Para restaurar, use o comando em scripts/restaurar-backup.ts num banco novo.</p>
-    <form method="post" action="/admin/backup"><button class="btn primary">Baixar backup agora</button></form></section>`, f);
+    <form method="post" action="/admin/backup" class="form">
+      <div class="field"><label for="bs">Senha para trancar o arquivo</label><input class="input" id="bs" name="senha" type="password" minlength="10" required autocomplete="new-password" aria-describedby="bsh"><p class="hint" id="bsh">Pelo menos 10 caracteres. Anote num lugar seguro: sem ela o backup não abre, nem por nós.</p></div>
+      <div class="field"><label for="bc">Repita a senha</label><input class="input" id="bc" name="confirmar" type="password" minlength="10" required autocomplete="new-password"></div>
+      <button class="btn primary">Baixar backup trancado</button></form></section>`, f);
 }

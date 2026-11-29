@@ -1,6 +1,7 @@
 /* Cópia de segurança em arquivo (funciona com Postgres gerenciado e com o banco embutido).
    exportAll: todas as tabelas em JSON compactado (gzip). importAll: restaura num banco NOVO e vazio. */
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { scryptSync, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import type { Db } from './db.ts';
 
 const FORMAT = 'cadeira-dump-1';
@@ -58,4 +59,22 @@ export async function importAll(db: Db, gz: Buffer) {
     }
     return counts;
   });
+}
+
+/* Backup trancado: AES-256-GCM com chave derivada (scrypt) da senha que o administrador escolhe ao baixar.
+   Sem a senha, o arquivo não revela nada; qualquer alteração no arquivo é detectada. */
+const MAGIC = Buffer.from('CADEIRA-ENC1');
+const kdf = (pass: string, salt: Buffer) => scryptSync(pass.normalize('NFC'), salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+export function encryptBackup(gz: Buffer, pass: string) {
+  const salt = randomBytes(16), iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', kdf(pass, salt), iv);
+  const body = Buffer.concat([c.update(gz), c.final()]);
+  return Buffer.concat([MAGIC, salt, iv, c.getAuthTag(), body]);
+}
+export function decryptBackup(file: Buffer, pass: string) {
+  if (!file.subarray(0, MAGIC.length).equals(MAGIC)) return file; // arquivo antigo, sem tranca
+  const o = MAGIC.length, salt = file.subarray(o, o + 16), iv = file.subarray(o + 16, o + 28), tag = file.subarray(o + 28, o + 44);
+  const d = createDecipheriv('aes-256-gcm', kdf(pass, salt), iv); d.setAuthTag(tag);
+  try { return Buffer.concat([d.update(file.subarray(o + 44)), d.final()]); }
+  catch { throw new Error('Senha do backup errada (ou arquivo alterado).'); }
 }

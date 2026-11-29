@@ -22,7 +22,7 @@ import { listServices, saveService, saveServicesBulk, setServiceActive, listPros
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
 import QRCode from 'qrcode';
-import { exportAll } from './db/dump.ts';
+import { exportAll, encryptBackup } from './db/dump.ts';
 import { otpauthUrl } from './lib/totp.ts';
 import * as shopView from './web/shop.ts';
 import * as billingView from './web/billing.ts';
@@ -822,10 +822,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // cópia de segurança completa para baixar (só administrador; fica registrado quem baixou)
   app.get('/admin/backup', (c) => c.html(adminView.backupPage(c.get('user')!, takeFlash(c))));
   app.post('/admin/backup', async (c) => {
-    const u = c.get('user')!, { gz, counts } = await exportAll(db);
+    const f = await form(c), pass = String(f.senha || '');
+    if (pass.length < 10) throw new AppError(422, 'weak', 'Escolha uma senha de pelo menos 10 caracteres para trancar o backup.');
+    if (pass !== String(f.confirmar || '')) throw new AppError(422, 'mismatch', 'As duas senhas do backup não são iguais.');
+    const u = c.get('user')!, { gz: plain, counts } = await exportAll(db), gz = encryptBackup(plain, pass);
     await db.system((q) => q.exec(`insert into audit_log (user_id, action, entity, meta) values ($1,'admin.backup_downloaded','database',$2)`, [u.id, JSON.stringify({ bytes: gz.length, shops: counts.shops ?? 0 })]));
-    const name = `cadeira-backup-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json.gz`;
-    return c.body(gz as unknown as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    const name = `cadeira-backup-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.trancado`;
+    return c.body(gz as unknown as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
   app.get('/admin', async (c) => c.html(adminView.overview(c.get('user')!, await admin.metrics(db), takeFlash(c))));
   app.get('/admin/barbearias', async (c) => { const q = { q: c.req.query('q') || '', status: c.req.query('status') || '' }; return c.html(adminView.shopsPage(c.get('user')!, await admin.listShops(db, q), q, takeFlash(c))); });
