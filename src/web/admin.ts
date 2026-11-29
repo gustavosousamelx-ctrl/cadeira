@@ -11,7 +11,7 @@ const FEATURE: Record<string, string> = { caixa: 'Caixa e comandas', clientes: '
 export const featureLabel = (f: string) => FEATURE[f] ?? f;
 
 function layout(u: User, active: string, title: string, content: Safe, f: { ok?: string; err?: string } = {}) {
-  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Negócios', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['seguranca', 'Segurança', 'check'], ['auditoria', 'Auditoria', 'page']];
+  const nav: [string, string, string][] = [['', 'Visão geral', 'today'], ['barbearias', 'Negócios', 'team'], ['planos', 'Planos e preços', 'scissors'], ['cobrancas', 'Cobranças', 'agenda'], ['suporte', 'Mensagens', 'users'], ['seguranca', 'Segurança', 'check'], ['backup', 'Backup', 'ext'], ['auditoria', 'Auditoria', 'page']];
   return doc({ title: `${title} · Admin ${PLATFORM.name}`, css: ['app.css'], body: h`<div class="shell admin">
     <aside class="side"><a class="brand" href="/admin">${LOGO}<span>${PLATFORM.name}</span></a>
       <div class="shopbox"><b>Administração</b><small>${u.email}</small></div>
@@ -189,4 +189,11 @@ export function verifyPage(u: User, f: any) {
       <p class="hint">Abra o app autenticador do celular e digite o código do Cadeira (${u.email}). Perdeu o celular? Use um código de recuperação.</p>
       <form method="post" action="/admin/verificar" class="form"><div class="field"><label for="cv">Código</label><input class="input" id="cv" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus></div>
         <div class="row-btns"><button class="btn primary">Entrar no admin</button><a class="btn" href="/app">Voltar ao meu painel</a></div></form></section></main>` });
+}
+
+export function backupPage(u: User, f: any) {
+  return layout(u, 'backup', 'Backup', h`<section class="block"><h2>Cópia de segurança</h2>
+    <p>Baixa um arquivo com <b>todos os dados</b> do Cadeira (negócios, agendamentos, clientes, fotos e cobranças). Guarde num lugar seguro, como o Google Drive, e <b>não compartilhe</b>: ele tem dados pessoais de clientes.</p>
+    <p class="hint">Sugestão: baixe 1 vez por semana. O banco do Neon guarda só as últimas 6 horas; este arquivo é a sua garantia se algo der muito errado. Para restaurar, use o comando em scripts/restaurar-backup.ts num banco novo.</p>
+    <form method="post" action="/admin/backup"><button class="btn primary">Baixar backup agora</button></form></section>`, f);
 }
