@@ -1,0 +1,28 @@
+# Roda em todo envio e pedido de mudança: só publique no Render se este check estiver verde.
+name: verificar
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compilação (TypeScript)
+        run: npm run typecheck
+      - name: Testes
+        run: npm test
+      - name: Dependências com falha conhecida
+        run: npm audit --omit=dev --audit-level=high
+      - name: Senhas ou chaves no código
+        run: |
+          if git grep -nIE "(postgres(ql)?://[^ :]+:[^ @]+@[a-z0-9.-]+\.(neon\.tech|render\.com))|(re_[A-Za-z0-9]{20,})|(sk_live_[A-Za-z0-9]{10,})|(-----BEGIN [A-Z ]*PRIVATE KEY-----)" -- . ':!*.md'; then
+            echo "Possível credencial no código. Remova e troque a credencial."; exit 1; fi
