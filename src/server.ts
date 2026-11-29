@@ -40,9 +40,17 @@ if (demo) console.log(process.env.DEMO_PASSWORD ? `Barbearia de demonstração c
 
 const billing = providerFromEnv(db);
 console.log(billing ? `Cobrança: provedor "${billing.id}"${billing.id === 'sandbox' ? ' (simulador, nada é cobrado)' : ''}` : 'Cobrança: nenhum provedor configurado (contratação online desligada)');
-// rotina de cobrança: fim de teste, renovações, atrasos e suspensões a cada hora (deixa o banco grátis dormir); conciliação a cada hora
-const runSweep = () => { sweep(db, billing).catch((e) => console.error('sweep', e)); cleanupAuth(db).catch((e) => console.error('limpeza de sessões', e)); };
-setInterval(runSweep, 60 * 60_000).unref(); runSweep();
+// rotina de cobrança: fim de teste, renovações, atrasos e suspensões; conciliação a cada hora
+let lastSweep = 0;
+const runSweep = () => { lastSweep = Date.now(); sweep(db, billing).catch((e) => console.error('sweep', e)); cleanupAuth(db).catch((e) => console.error('limpeza de sessões', e)); };
+// o banco grátis dorme sem uso: a rotina pega carona quando alguém usa o site (no máximo 1 vez por hora)
+// e, sem ninguém usando, roda de 6 em 6 horas para nada ficar esquecido
+setInterval(runSweep, 6 * 60 * 60_000).unref(); runSweep();
+const quiet = /^\/(vivo|saude|static|favicon|robots|manifest|apple-touch)/;
+const fetchWithSweep: typeof app.fetch = (req, ...rest) => {
+  if (Date.now() - lastSweep > 60 * 60_000 && !quiet.test(new URL(req.url).pathname)) runSweep();
+  return app.fetch(req, ...rest);
+};
 if (billing) setInterval(() => reconcile(db, billing).catch((e) => console.error('reconcile', e)), 60 * 60_000).unref();
 
 // cópia de segurança diária do banco (guarda as 14 mais recentes). Em produção, BACKUP_DIR deve ficar no volume persistente.
@@ -87,6 +95,6 @@ const app = createApp(db, {
   staticRoot: relative(process.cwd(), join(here, 'public')).replace(/\\/g, '/'),
 });
 const port = Number(process.env.PORT || 3000);
-serve({ fetch: app.fetch, port }, () => console.log(`${PLATFORM.name} rodando em http://localhost:${port}`));
+serve({ fetch: fetchWithSweep, port }, () => console.log(`${PLATFORM.name} rodando em http://localhost:${port}`));
 const stop = async () => { await db.close(); process.exit(0); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);
