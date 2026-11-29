@@ -1,6 +1,6 @@
 import { words } from './niches.ts';
 import { z } from 'zod';
-import type { Db, Q } from '../db/db.ts';
+import type { Db, Q, Row } from '../db/db.ts';
 import type { Ctx, Shop } from './accounts.ts';
 import { can, must } from './accounts.ts';
 import { createHmac, randomUUID } from 'node:crypto';
@@ -187,49 +187,65 @@ export async function changeStatus(db: Db, ctx: Ctx, bookingId: string, to: stri
   });
 }
 
-/** Cancelamento pelo cliente: exige o token secreto do link da reserva (não basta saber o telefone). */
+const BOOKING_BY_TOKEN = `select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name, c.phone customer_phone
+  from bookings b join professionals p on p.id = b.professional_id join customers c on c.id = b.customer_id`;
+
+async function bookingByToken(q: Q, token: string, secret: string, forUpdate = false) {
+  const lock = forUpdate ? ' for update of b' : '';
+  const b = await q.one(`${BOOKING_BY_TOKEN} where b.manage_token_hash = $1${lock}`, [sha256(token)]);
+  if (b) return b;
+  // Mantém os links derivados de reservas antigas, inclusive as que têm um link aleatório vigente.
+  const ids = await q.all<{ id: string }>('select id from bookings');
+  const hit = ids.find((r) => manageToken(secret, r.id) === token);
+  return hit ? q.one(`${BOOKING_BY_TOKEN} where b.id = $1${lock}`, [hit.id]) : undefined;
+}
+
+function customerActions(shop: Shop, b: Row) {
+  const ahead = new Date(b.starts_at).getTime() - clock.now().getTime();
+  const open = b.status === 'pending' || b.status === 'confirmed';
+  // Cancelar e remarcar seguem o mesmo prazo da política da casa.
+  const canCancel = open && ahead >= shop.policy.cancel_until_min * 60_000;
+  return { canCancel, canChange: canCancel, canConfirm: open && ahead > 0 && !b.client_confirmed_at };
+}
+
 export async function findByToken(db: Db, shop: Shop, token: string): Promise<any> {
   if (!token || token.length > 64) return null;
   const secret = await linkSecret(db);
   return db.tenant(shop.id, async (q) => {
-    let b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name, c.phone customer_phone
-      from bookings b join professionals p on p.id = b.professional_id join customers c on c.id = b.customer_id where b.manage_token_hash = $1`, [sha256(token)]);
-    if (!b) {
-      const ids = await q.all<{ id: string }>("select id from bookings");
-      const hit = ids.find((r) => manageToken(secret, r.id) === token);
-      if (!hit) return null;
-      b = await q.one(`select b.id, b.status, b.starts_at, b.ends_at, b.price_cents, b.duration_min, b.professional_id, b.client_confirmed_at, p.name pro_name, b.contact_name customer_name, c.phone customer_phone
-        from bookings b join professionals p on p.id = b.professional_id join customers c on c.id = b.customer_id where b.id = $1`, [hit.id]);
-      if (!b) return null;
-    }
+    const b = await bookingByToken(q, token, secret);
+    if (!b) return null;
     const items = await q.all('select name, price_cents, duration_min from booking_items where booking_id = $1', [b.id]);
-    const ahead = new Date(b.starts_at).getTime() - clock.now().getTime();
-    const open = ['pending', 'confirmed'].includes(b.status);
-    // cancelar e remarcar seguem o mesmo prazo da política da casa
-    const canCancel = open && ahead >= shop.policy.cancel_until_min * 60_000;
-    return { ...b, items, canCancel, canChange: canCancel, canConfirm: open && ahead > 0 && !b.client_confirmed_at };
+    return { ...b, items, ...customerActions(shop, b) };
   });
 }
+
+async function withLockedCustomerBooking<T>(db: Db, shop: Shop, token: string, action: (q: Q, booking: Row) => Promise<T>) {
+  if (!token || token.length > 64) throw notFound('Reserva não encontrada.');
+  const secret = await linkSecret(db);
+  return db.tenant(shop.id, async (q) => {
+    const b = await bookingByToken(q, token, secret, true);
+    if (!b) throw notFound('Reserva não encontrada.');
+    return action(q, b);
+  });
+}
+
 const lateMsg = (shop: Shop, what: string) => `${what} online vai até ${shop.policy.cancel_until_min >= 1440 ? Math.round(shop.policy.cancel_until_min / 1440) + ' dia(s)' : shop.policy.cancel_until_min / 60 + 'h'} antes. Fale com ${words(shop.niche).a}.`;
 export async function cancelByCustomer(db: Db, shop: Shop, token: string) {
-  const b = await findByToken(db, shop, token);
-  if (!b) throw notFound('Reserva não encontrada.');
-  if (!b.canCancel) throw invalid(b.status === 'cancelled' ? 'Esta reserva já foi cancelada.' : lateMsg(shop, 'O cancelamento'));
-  await db.tenant(shop.id, async (q) => {
-    await q.exec(`update bookings set status = 'cancelled', cancel_reason = 'Cancelado pelo cliente', updated_at = now() where id = $1 and status in ('pending','confirmed')`, [b.id]);
+  return withLockedCustomerBooking(db, shop, token, async (q, b) => {
+    if (!customerActions(shop, b).canCancel) throw invalid(b.status === 'cancelled' ? 'Esta reserva já foi cancelada.' : lateMsg(shop, 'O cancelamento'));
+    await q.exec(`update bookings set status = 'cancelled', cancel_reason = 'Cancelado pelo cliente', updated_at = now() where id = $1`, [b.id]);
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor) values ($1,$2,$3,'cancelled','customer')`, [shop.id, b.id, b.status]);
+    return b.id;
   });
-  return b.id;
 }
+
 /** O cliente confirma presença pelo link (normalmente depois do lembrete). */
 export async function confirmByCustomer(db: Db, shop: Shop, token: string) {
-  const b = await findByToken(db, shop, token);
-  if (!b) throw notFound('Reserva não encontrada.');
-  if (b.client_confirmed_at) return;
-  if (!b.canConfirm) throw invalid(b.status === 'cancelled' ? 'Esta reserva foi cancelada.' : 'Não dá mais para confirmar esta reserva.');
-  await db.tenant(shop.id, async (q) => {
-    const n = await q.exec(`update bookings set client_confirmed_at = now(), updated_at = now() where id = $1 and status in ('pending','confirmed') and client_confirmed_at is null`, [b.id]);
-    if (n) await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, note) values ($1,$2,$3,$3,'customer','Cliente confirmou presença')`, [shop.id, b.id, b.status]);
+  return withLockedCustomerBooking(db, shop, token, async (q, b) => {
+    if (b.client_confirmed_at) return;
+    if (!customerActions(shop, b).canConfirm) throw invalid(b.status === 'cancelled' ? 'Esta reserva foi cancelada.' : 'Não dá mais para confirmar esta reserva.');
+    await q.exec(`update bookings set client_confirmed_at = now(), updated_at = now() where id = $1`, [b.id]);
+    await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, note) values ($1,$2,$3,$3,'customer','Cliente confirmou presença')`, [shop.id, b.id, b.status]);
   });
 }
 /** Horários para remarcar: mesmo profissional e mesma duração combinada; o próprio horário atual não conta como ocupado. */
@@ -237,14 +253,12 @@ export async function rescheduleOptions(db: Db, shop: Shop, b: any, from: string
   return db.tenant(shop.id, (q) => availabilityRange(q, shop, { from, days, serviceIds: [], professionalId: b.professional_id, fixedDuration: b.duration_min, exceptBooking: b.id }));
 }
 export async function rescheduleByCustomer(db: Db, shop: Shop, token: string, startsAtRaw: string) {
-  const b = await findByToken(db, shop, token);
-  if (!b) throw notFound('Reserva não encontrada.');
-  if (!b.canChange) throw invalid(b.status === 'cancelled' ? 'Esta reserva foi cancelada.' : lateMsg(shop, 'A remarcação'));
-  if (!startsAtRaw || Number.isNaN(Date.parse(startsAtRaw))) throw invalid('Escolha um horário.');
-  const startsAt = new Date(startsAtRaw), tz = shop.timezone;
-  if (new Date(b.starts_at).getTime() === startsAt.getTime()) return { startsAt, changed: false, id: b.id };
-  const date = toLocal(startsAt, tz).date;
-  return db.tenant(shop.id, async (q) => {
+  return withLockedCustomerBooking(db, shop, token, async (q, b) => {
+    if (!customerActions(shop, b).canChange) throw invalid(b.status === 'cancelled' ? 'Esta reserva foi cancelada.' : lateMsg(shop, 'A remarcação'));
+    if (!startsAtRaw || Number.isNaN(Date.parse(startsAtRaw))) throw invalid('Escolha um horário.');
+    const startsAt = new Date(startsAtRaw), tz = shop.timezone;
+    if (new Date(b.starts_at).getTime() === startsAt.getTime()) return { startsAt, changed: false, id: b.id };
+    const date = toLocal(startsAt, tz).date;
     const av = await availabilityRange(q, shop, { from: date, days: 1, serviceIds: [], professionalId: b.professional_id, fixedDuration: b.duration_min, exceptBooking: b.id });
     if (!av.days[0].slots.some((s) => s.startsAt === startsAt.toISOString())) throw new AppError(409, 'slot_unavailable', 'Esse horário acabou de ser ocupado. Escolha outro.');
     const old = toLocal(new Date(b.starts_at), tz);
@@ -267,10 +281,11 @@ export async function rescheduleByCustomer(db: Db, shop: Shop, token: string, st
 }
 
 /* ---------- remarcação pela equipe (cliente ligou pedindo para mudar) ---------- */
-async function staffBooking(q: Q, ctx: Ctx, bookingId: string) {
+async function staffBooking(q: Q, ctx: Ctx, bookingId: string, forUpdate = false) {
+  const lock = forUpdate ? ' for update of b' : '';
   if (!z.string().uuid().safeParse(bookingId).success) throw notFound();
   const b = await q.one(`select b.id, b.status, b.starts_at, b.duration_min, b.professional_id, coalesce(b.contact_name, c.name) customer
-    from bookings b join customers c on c.id = b.customer_id where b.id = $1`, [bookingId]);
+    from bookings b join customers c on c.id = b.customer_id where b.id = $1${lock}`, [bookingId]);
   if (!b || (!can(ctx, 'agenda.all') && b.professional_id !== ctx.professionalId)) throw notFound('Agendamento não encontrado.');
   if (!['pending', 'confirmed'].includes(b.status)) throw invalid('Só dá para mudar o horário de um agendamento marcado.');
   return b;
@@ -290,7 +305,7 @@ export async function rescheduleByStaff(db: Db, ctx: Ctx, bookingId: string, sta
   if (!startsAtRaw || Number.isNaN(Date.parse(startsAtRaw))) throw invalid('Escolha um horário.');
   const startsAt = new Date(startsAtRaw), tz = ctx.shop.timezone;
   return db.tenant(ctx.shop.id, async (q) => {
-    const b = await staffBooking(q, ctx, bookingId);
+    const b = await staffBooking(q, ctx, bookingId, true);
     const pid = professionalId && can(ctx, 'agenda.all') ? professionalId : b.professional_id;
     if (!z.string().uuid().safeParse(pid).success) throw invalid('Profissional inválido.');
     const av = await availabilityRange(q, ctx.shop, { from: toLocal(startsAt, tz).date, days: 1, serviceIds: [], professionalId: pid, staff: true, fixedDuration: b.duration_min, exceptBooking: b.id });

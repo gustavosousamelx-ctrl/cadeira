@@ -13,17 +13,10 @@ O plano grátis do Render "dorme" depois de 15 minutos sem visita: o primeiro ac
 
 1. **GitHub** (guarda o código): crie uma conta em github.com e um repositório **privado** vazio chamado `cadeira`.
    Envie o código para ele (o assistente pode fazer isso por você depois de instalar o Git neste computador).
-2. **Neon** (banco de dados): crie uma conta em neon.tech → *New project* → região *São Paulo* se houver.
-   Em *Connection string*, desligue a opção **Connection pooling** e copie o endereço (começa com `postgresql://`).
-3. **Render** (roda o site): crie uma conta em render.com entrando com o GitHub → *New* → **Blueprint** → escolha o
-   repositório `cadeira`. O arquivo `render.yaml` já configura tudo. O Render vai pedir quatro valores:
-   - `DATABASE_URL`: cole o endereço do Neon;
-   - `DEMO_PASSWORD`: uma senha forte para a barbearia de demonstração (login `demo@navalha.exemplo`);
-   - `SUPPORT_EMAIL`: o e-mail que aparece como contato;
-   - `ADMIN_EMAIL`: o seu e-mail.
+2. **Render** (site e banco): entre no Render com o GitHub, escolha *New* → **Blueprint** e selecione o repositório `cadeira`. O `render.yaml` de exemplo aponta para um Render Postgres gratuito provisionado pelo Blueprint. Esse banco serve para demonstração e expira em 30 dias. Se a instalação usa Neon, preserve a `DATABASE_URL` existente e confirme a configuração antes de sincronizar o Blueprint.
+3. Confira `PUBLIC_HOST`, `DEMO_PASSWORD` e `SUPPORT_EMAIL` conforme a instalação.
 4. Espere o *deploy* terminar (alguns minutos). Abra o endereço `…onrender.com` que aparece no topo.
-5. Crie sua conta pelo site com o mesmo e-mail de `ADMIN_EMAIL`. Depois, no Render, clique em *Manual Deploy → Restart*:
-   você passa a ver a administração da plataforma em `/admin`.
+5. Crie sua conta pelo site e siga a [configuração de administração](#7-virar-administrador-da-plataforma).
 
 **Para pedir a outra IA (ChatGPT, por exemplo) testar:** dê o endereço e só a conta de demonstração, nunca a sua senha.
 Exemplo de pedido:
@@ -105,9 +98,11 @@ Cada barbearia fica em `seudominio.com.br/b/nome-da-barbearia`.
 > O adaptador do Asaas segue a documentação pública e foi testado contra uma imitação da API, mas **ainda não foi executado contra o Asaas de verdade**. Faça o teste do passo 2 antes de vender.
 
 ## 7. Virar administrador da plataforma
-1. Crie sua conta normalmente pelo site (`/criar-conta`).
-2. No Railway, abra o *Shell* do serviço e rode: `node scripts/make-admin.ts seu@email.com`
-3. Acesse `/admin`.
+1. Crie a conta pelo site (`/criar-conta`). Confirme a identidade do titular por um canal confiável e confira o ID dessa conta no banco. O e-mail informado no cadastro é autodeclarado.
+2. Em um terminal de administração autorizado, execute `npm run make-admin -- <id-da-conta>`. Use a revisão já implantada para evitar aplicar migrações pendentes. De um terminal externo ao Render, use a URL externa autorizada do mesmo banco e `DATABASE_SSL=1`. No PGlite, pare o serviço e use o mesmo `DATA_DIR`.
+3. Entre novamente, acesse `/admin` e ative a verificação em duas etapas em **Segurança**.
+
+`ADMIN_EMAIL` foi descontinuado. Remova a variável da configuração e confira as contas que já têm permissão administrativa antes de publicar a atualização.
 
 ## 8. Cópias de segurança
 - **Com Postgres gerenciado:** ative os backups do provedor (Neon e Supabase guardam histórico automático; confira por quantos dias no seu plano).

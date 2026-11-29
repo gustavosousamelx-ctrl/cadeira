@@ -26,12 +26,7 @@ const db = process.env.DATABASE_URL
 console.log(db.kind === 'postgres' ? 'Banco: Postgres (DATABASE_URL)' : 'Banco: embutido (PGlite). Para operação comercial, configure DATABASE_URL.');
 // DEMO=0 desliga a barbearia de demonstração (recomendado em produção, ou defina DEMO_PASSWORD)
 const demo = process.env.DEMO === '0' ? null : await ensureDemo(db);
-// ADMIN_EMAIL: quem administra a plataforma (útil onde não há terminal, como no plano grátis do Render).
-// Só promove uma conta que já existe; crie a conta pelo site e reinicie.
-if (process.env.ADMIN_EMAIL) {
-  const n = await db.system((q) => q.exec('update users set is_platform_admin = true where email = $1 and not is_platform_admin', [process.env.ADMIN_EMAIL!.trim().toLowerCase()]));
-  if (n) console.log('Administrador da plataforma definido por ADMIN_EMAIL.');
-}
+if (process.env.ADMIN_EMAIL) console.warn('ADMIN_EMAIL foi descontinuado. Para conceder acesso administrativo, use npm run make-admin.');
 if (process.env.NODE_ENV === 'production' && !process.env.SUPPORT_EMAIL) console.warn('Atenção: defina SUPPORT_EMAIL. Sem ele, os contatos ficam disponíveis no painel de suporte.');
 const filled = await backfillLinks(db);
 if (filled) console.log(`${filled} horário(s) futuro(s) ganharam link para o cliente confirmar, remarcar ou cancelar.`);

@@ -16,7 +16,10 @@ export function resendMailer(cfg: { apiKey: string; from: string; fetchImpl?: ty
         body: JSON.stringify({ from: cfg.from, to: [m.to], subject: m.subject, text: m.text }),
         signal: AbortSignal.timeout(15_000),
       });
-      if (!r.ok) throw new Error(`Resend respondeu ${r.status}: ${(await r.text()).slice(0, 200)}`);
+      if (!r.ok) {
+        await r.body?.cancel().catch(() => {});
+        throw new Error(`Resend respondeu com HTTP ${r.status}.`);
+      }
     },
   };
 }
@@ -26,7 +29,7 @@ export function consoleMailer(production: boolean): Mailer {
   return {
     id: 'console',
     async send(m) {
-      if (production) console.warn(`E-mail NÃO enviado (configure RESEND_API_KEY e MAIL_FROM): "${m.subject}" para ${m.to.replace(/^(.).*(@.*)$/, '$1***$2')}`);
+      if (production) console.warn('E-mail não enviado: configure RESEND_API_KEY e MAIL_FROM.');
       else console.log(`\n--- e-mail (não enviado: sem RESEND_API_KEY) ---\nPara: ${m.to}\nAssunto: ${m.subject}\n\n${m.text}\n---\n`);
     },
   };

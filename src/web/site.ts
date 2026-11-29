@@ -33,9 +33,13 @@ const ROLES_TABLE: [string, string, string, string, string][] = [
 ];
 
 /** Recorte de tela real; no celular pode trocar por outro recorte (mesma tela, versão de celular). */
+const imageUrl = (file: string) => `/static/img/${file}?v=${ASSET_V}`;
+const webpUrl = (file: string) => imageUrl(file.replace(/\.jpg$/, '.webp'));
 const shot = (o: { src: string; w: number; h: number; alt: string; mob?: { src: string; w: number; h: number }; eager?: boolean; cls?: string }) => h`<picture class="${o.cls ?? ''}">
-  ${o.mob ? h`<source media="(max-width: 700px)" srcset="/static/img/${o.mob.src}?v=${ASSET_V}" width="${o.mob.w}" height="${o.mob.h}">` : ''}
-  <img src="/static/img/${o.src}?v=${ASSET_V}" alt="${o.alt}" width="${o.w}" height="${o.h}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
+  ${o.mob ? h`<source media="(max-width: 700px)" type="image/webp" srcset="${webpUrl(o.mob.src)}" width="${o.mob.w}" height="${o.mob.h}">
+  <source media="(max-width: 700px)" srcset="${imageUrl(o.mob.src)}" width="${o.mob.w}" height="${o.mob.h}">` : ''}
+  <source type="image/webp" srcset="${webpUrl(o.src)}" width="${o.w}" height="${o.h}">
+  <img src="${imageUrl(o.src)}" alt="${o.alt}" width="${o.w}" height="${o.h}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
 
 const launchNotice = h`<p class="launch-note">Teste grátis primeiro. Para assinar, é só chamar no WhatsApp e pagar por Pix.</p>`;
 export function home(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
@@ -77,7 +81,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
 
     <section class="prices" id="precos"><div class="wrap">
       <h2>Preços</h2>
-      <p class="body">Mensalidade fixa, sem taxa por agendamento. Todos os planos começam com ${o.trialDays} dias grátis e incluem agenda, página de agendamento, lembretes, caixa e clientes.</p>
+      <p class="body">Mensalidade fixa, sem taxa por agendamento. Compare o período de teste, os recursos e o limite de profissionais de cada plano.</p>
       ${!priced ? h`<p class="price-note"><b>Os preços ainda estão sendo definidos.</b><span>Enquanto isso, você testa por ${o.trialDays} dias sem cartão. Nada é cobrado sem você escolher um plano, e o preço aparece aqui antes.</span></p>` : h`<div class="price-grid home-prices">${priceCards(o.plans)}</div>`}
     </div></section>
 
