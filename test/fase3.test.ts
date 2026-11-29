@@ -166,6 +166,7 @@ describe('site e operação', () => {
     assert.match((await E.req('/termos')).text, /Termos de uso/);
     assert.match((await E.req('/privacidade')).text, /operadores/);
     const s = await E.req('/saude'); assert.equal(s.status, 200); assert.deepEqual(JSON.parse(s.text), { ok: true });
+    const sb = await E.req('/saude/banco'); assert.equal(sb.status, 200); assert.deepEqual(JSON.parse(sb.text), { ok: true, banco: true });
   });
 });
 

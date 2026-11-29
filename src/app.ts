@@ -835,7 +835,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // verificação de saúde para a hospedagem (sem dados sensíveis)
   // só mantém o servidor acordado, sem tocar no banco (o banco grátis do Neon dorme quando ninguém usa)
   app.get('/vivo', (c) => c.text('ok'));
-  app.get('/saude', async (c) => { await db.system((q) => q.one('select 1 ok')); return c.json({ ok: true }); });
+  // /saude responde sem tocar no banco: o Render e o Docker checam a cada 30 s e o banco grátis do Neon precisa poder dormir
+  app.get('/saude', (c) => c.json({ ok: true }));
+  // checagem completa, com o banco (use para conferir manualmente)
+  app.get('/saude/banco', async (c) => { await db.system((q) => q.one('select 1 ok')); return c.json({ ok: true, banco: true }); });
 
   /* ---------- páginas de cada nicho no site (a home continua focada em barbearia) ---------- */
   for (const n of NICHES) if (n !== 'barbearia') app.get(`/${n}`, async (c) => {

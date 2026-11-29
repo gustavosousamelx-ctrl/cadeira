@@ -40,9 +40,9 @@ if (demo) console.log(process.env.DEMO_PASSWORD ? `Barbearia de demonstração c
 
 const billing = providerFromEnv(db);
 console.log(billing ? `Cobrança: provedor "${billing.id}"${billing.id === 'sandbox' ? ' (simulador, nada é cobrado)' : ''}` : 'Cobrança: nenhum provedor configurado (contratação online desligada)');
-// rotina de cobrança: fim de teste, renovações, atrasos e suspensões a cada 10 min; conciliação a cada hora
+// rotina de cobrança: fim de teste, renovações, atrasos e suspensões a cada hora (deixa o banco grátis dormir); conciliação a cada hora
 const runSweep = () => { sweep(db, billing).catch((e) => console.error('sweep', e)); cleanupAuth(db).catch((e) => console.error('limpeza de sessões', e)); };
-setInterval(runSweep, 10 * 60_000).unref(); runSweep();
+setInterval(runSweep, 60 * 60_000).unref(); runSweep();
 if (billing) setInterval(() => reconcile(db, billing).catch((e) => console.error('reconcile', e)), 60 * 60_000).unref();
 
 // cópia de segurança diária do banco (guarda as 14 mais recentes). Em produção, BACKUP_DIR deve ficar no volume persistente.
