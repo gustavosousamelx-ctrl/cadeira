@@ -16,7 +16,7 @@ describe('foto do profissional', () => {
     const res = await E.app.request(`/app/s/${slug}/equipe/${pro}/foto`, { method: 'POST', body: fd, headers: { host: 'localhost', cookie } });
     return { status: res.status, location: res.headers.get('location'), text: await res.text() };
   }
-  const firstPro = async (slug: string) => { const s = await publicShop(E.db, slug); return (await E.db.tenant(s!.id, (q) => q.one('select id from professionals order by sort limit 1'))).id as string; };
+  const firstPro = async (slug: string) => { const s = await publicShop(E.db, slug); return (await E.db.tenant(s!.id, (q) => q.one('select id from professionals order by sort limit 1')))!.id as string; };
   before(async () => {
     E = await env();
     A = await E.signupShop('fotopro');

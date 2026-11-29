@@ -223,3 +223,18 @@ export async function setNiche(db: Db, ctx: Ctx, raw: unknown) {
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'shop.niche_updated','shop',$3,$4)`, [ctx.shop.id, ctx.user.id, ctx.shop.id, JSON.stringify({ from: ctx.shop.niche, to: niche })]);
   });
 }
+
+/** Troca de senha pelo próprio usuário: confere a senha atual e derruba as outras sessões (fica só esta). */
+export async function changePassword(db: Db, user: User, currentToken: string, current: string, next: string, confirm: string) {
+  const row = await db.system((q) => q.one('select password_hash from users where id = $1', [user.id]));
+  if (!row || !(await verifyPassword(String(current || ''), row.password_hash))) throw invalid('A senha atual não confere.');
+  const pw = signupSchema.shape.password.safeParse(next);
+  if (!pw.success) throw invalid(pw.error.issues[0].message);
+  if (next !== confirm) throw invalid('As duas senhas novas não são iguais.');
+  const hash = await hashPassword(next);
+  await db.system(async (q) => {
+    await q.exec('update users set password_hash = $2 where id = $1', [user.id, hash]);
+    await q.exec('delete from sessions where user_id = $1 and token_hash <> $2', [user.id, sha256(currentToken)]);
+    await q.exec(`insert into audit_log (user_id, action, entity, entity_id) values ($1,'auth.password_changed','user',$2)`, [user.id, user.id]);
+  });
+}

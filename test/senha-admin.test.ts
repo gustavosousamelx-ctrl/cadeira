@@ -12,7 +12,7 @@ describe('senha nova pelo admin', () => {
     await E.db.system((q) => q.exec("update users set is_platform_admin = true where email = 'chefe@teste.com.br'"));
     A = await E.signupShop('esqueceu', 'esqueceu@teste.com.br');
     shopId = (await publicShop(E.db, 'esqueceu'))!.id;
-    userId = (await E.db.system((q) => q.one("select id from users where email = 'esqueceu@teste.com.br'"))).id;
+    userId = (await E.db.system((q) => q.one("select id from users where email = 'esqueceu@teste.com.br'")))!.id;
   });
   after(() => E.db.close());
 
@@ -41,7 +41,7 @@ describe('senha nova pelo admin', () => {
   });
 
   test('pessoa de outro negócio ou id inválido: 404', async () => {
-    const other = (await E.db.system((q) => q.one("select id from users where email = 'chefe@teste.com.br'"))).id;
+    const other = (await E.db.system((q) => q.one("select id from users where email = 'chefe@teste.com.br'")))!.id;
     assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: other } })).status, 404);
     assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: 'x' } })).status, 404);
   });

@@ -13,11 +13,11 @@ function splitPick(name: string, phone: string): [string, string] {
   if (i < 0) return [name, phone];
   return [name.slice(0, i).trim(), digits(phone) ? phone : digits(name.slice(i + 3))];
 }
-import { signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, setNiche, type User, type Ctx } from './domain/accounts.ts';
+import { changePassword, signup, login, logout, userFromSession, contextFor, shopsOf, publicShop, createSession, grantStaffAccess, can, must, requestPasswordReset, resetTokenValid, resetPassword, activePlanById, setNiche, type User, type Ctx } from './domain/accounts.ts';
 import { NICHES, isNiche, words } from './domain/niches.ts';
 import { deliverSupportNotices, mailerFromEnv, type Mailer } from './lib/mail.ts';
 import { ICON_SVG } from './web/html.ts';
-import { recentOnline, availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber, markReviewRequested, reviewText } from './domain/booking.ts';
+import { unseenOnline, markOnlineSeen, recentOnline, availability, availabilityRange, quote, createBooking, changeStatus, agendaDay, findByToken, cancelByCustomer, confirmByCustomer, rescheduleOptions, rescheduleByCustomer, staffMoveOptions, rescheduleByStaff, manageToken, linkSecret, remindersFor, markReminded, reminderText, waNumber, markReviewRequested, reviewText } from './domain/booking.ts';
 import { listServices, saveService, saveServicesBulk, setServiceActive, listPros, savePro, setProActive, saveHours, getHours, addTimeOff, removeTimeOff, upcomingTimeOff, savePage, setPublished } from './domain/catalog.ts';
 import * as site from './web/site.ts';
 import * as panel from './web/panel.ts';
@@ -241,9 +241,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       ];
     }
     const recent = await recentOnline(db, ctx);
-    return c.html(panel.todayPage(ctx, { date, day, nextFree, checklist, recent }, takeFlash(c)));
+    const { since } = await unseenOnline(db, ctx);
+    await markOnlineSeen(db, ctx);
+    return c.html(panel.todayPage(ctx, { date, day, nextFree, checklist, recent, since }, takeFlash(c)));
   });
-  app.get(P('/menu'), async (c) => c.html(panel.menuPage(await ctxOf(c))));
+  // contador de horários novos marcados pelo link (o painel consulta a cada minuto)
+  app.get(P('/novos.json'), async (c) => { const ctx = await ctxOf(c); c.header('Cache-Control', 'no-store'); return c.json({ n: (await unseenOnline(db, ctx)).n }); });
+  app.get(P('/menu'), async (c) => c.html(panel.menuPage(await ctxOf(c), takeFlash(c))));
+  app.get(P('/senha'), async (c) => c.html(panel.passwordPage(await ctxOf(c), takeFlash(c))));
+  app.post(P('/senha'), async (c) => {
+    const ctx = await ctxOf(c), f = await form(c);
+    rateLimit(`senha:${ctx.user.id}`, 10, 15 * 60_000);
+    try { await changePassword(db, ctx.user, getCookie(c, 'sid') || '', f.current, f.password, f.confirm); }
+    catch (e) { if (e instanceof AppError) return go(c, `/app/s/${ctx.shop.slug}/senha`, { err: e.message }); throw e; }
+    return go(c, `/app/s/${ctx.shop.slug}/menu`, { ok: 'password' });
+  });
 
   app.get(P('/agenda'), async (c) => {
     const ctx = await ctxOf(c);

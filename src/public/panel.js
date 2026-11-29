@@ -102,3 +102,17 @@
 
 // cartaz: botão Imprimir
 for (const b of document.querySelectorAll('[data-print]')) b.addEventListener('click', () => window.print());
+
+// horário novo marcado pelo link: bolinha no "Hoje" e número no título da aba (confere a cada minuto)
+(() => {
+  const links = document.querySelectorAll('a[data-novos]');
+  if (!links.length) return;
+  const url = links[0].getAttribute('data-novos'), base = document.title.replace(/^(d+) /, '');
+  const show = (n) => {
+    for (const a of links) { let b = a.querySelector('.nbadge'); if (!n) { if (b) b.remove(); continue; } if (!b) { b = document.createElement('span'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n > 9 ? '9+' : String(n); b.setAttribute('aria-label', n + (n === 1 ? ' horário novo' : ' horários novos')); }
+    document.title = n ? '(' + n + ') ' + base : base;
+  };
+  const check = () => fetch(url, { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).then((d) => d && show(d.n)).catch(() => {});
+  if (!document.body.classList.contains('page-hoje')) check();
+  setInterval(() => { if (!document.hidden) check(); }, 60_000);
+})();

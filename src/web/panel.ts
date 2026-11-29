@@ -29,7 +29,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
   const ent = ctx.ent;
   const banner = ent && ent.level !== 'ok' && active !== 'assinatura' && active !== ''
     ? h`<div class="sub-banner ${ent.level}">${ent.message} ${can(ctx, 'billing.manage') ? h`<a href="${base}/assinatura">${ent.ok ? 'Ver assinatura' : 'Escolher plano'}</a>` : ''}</div>` : '';
-  const links = nav.filter((n) => n[3]).map(([k, l, i]) => h`<a href="${href(k)}" class="${active === k ? 'on' : ''}" ${active === k ? raw('aria-current="page"') : ''}>${ICON[i]}<span>${l}</span></a>`);
+  const links = nav.filter((n) => n[3]).map(([k, l, i]) => h`<a href="${href(k)}" ${k === 'hoje' ? raw(`data-novos="${base}/novos.json"`) : ''} class="${active === k ? 'on' : ''}" ${active === k ? raw('aria-current="page"') : ''}>${ICON[i]}<span>${l}</span></a>`);
   const MOB = ['hoje', 'agenda', 'novo', can(ctx, 'cash.view') ? 'caixa' : 'comissoes'];
   const mob = nav.filter((n) => n[3] && MOB.includes(n[0]));
   const body = h`
@@ -51,20 +51,21 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
       ${content}
     </main>
     <nav class="mnav" aria-label="Atalhos">
-      ${mob.map(([k, l, i]) => h`<a href="${href(k)}" class="${active === k ? 'on' : ''}">${ICON[i]}<span>${k === 'novo' ? 'Novo' : k === 'comissoes' ? 'Comissões' : l}</span></a>`)}
+      ${mob.map(([k, l, i]) => h`<a href="${href(k)}" ${k === 'hoje' ? raw(`data-novos="${base}/novos.json"`) : ''} class="${active === k ? 'on' : ''}">${ICON[i]}<span>${k === 'novo' ? 'Novo' : k === 'comissoes' ? 'Comissões' : l}</span></a>`)}
       <a href="${base}/menu" class="${!MOB.includes(active) ? 'on' : ''}">${ICON.menu}<span>Mais</span></a>
     </nav>
   </div>`;
   return doc({ title: `${title} · ${ctx.shop.name}`, body, css: ['app.css'], scripts: ['panel.js'], bodyClass: `page-${active || 'bloqueio'}` });
 }
 
-export function menuPage(ctx: Ctx) {
+export function menuPage(ctx: Ctx, f: Flash = {}) {
   const base = `/app/s/${ctx.shop.slug}`;
   const items: [string, string, string, boolean][] = [['lembretes', 'Lembretes de amanhã', 'bell', true], ['clientes', 'Clientes', 'users', can(ctx, 'customers.view')], ['financeiro', 'Financeiro e comissões', 'chart', can(ctx, 'reports.view')], ['comissoes', 'Minhas comissões', 'chart', !can(ctx, 'reports.view')], ['caixa', 'Caixa', 'money', can(ctx, 'cash.view')], ['comecar', 'Primeiros passos', 'check', can(ctx, 'page.manage')], ['servicos', 'Serviços e preços', 'scissors', can(ctx, 'catalog.manage')], ['equipe', 'Equipe e escalas', 'team', can(ctx, 'team.manage')], ['horarios', 'Horários e bloqueios', 'clock', can(ctx, 'catalog.manage')], ['pagina', 'Página pública', 'page', can(ctx, 'page.manage')], ['assinatura', 'Assinatura', 'card', can(ctx, 'billing.manage')]];
   return layout(ctx, 'menu', 'Mais', h`<div class="menu-list">
     ${items.filter((i) => i[3]).map(([k, l, i]) => h`<a href="${base}/${k}">${ICON[i]}<span>${l}</span>${ICON.right}</a>`)}
     <a href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">${ICON.ext}<span>Ver página pública</span>${ICON.right}</a>
-    <form method="post" action="/sair"><button>${ICON.out}<span>Sair</span></button></form></div>`);
+    <a href="${base}/senha">${ICON.check}<span>Trocar minha senha</span>${ICON.right}</a>
+    <form method="post" action="/sair"><button>${ICON.out}<span>Sair</span></button></form></div>`, f);
 }
 
 /* ---------- cor de cada profissional (identifica a pessoa em todo o painel) ---------- */
@@ -96,7 +97,7 @@ function timeline(ctx: Ctx, day: any, now: number) {
 }
 
 /* ---------- Hoje ---------- */
-export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { name: string; time: string | null }[]; checklist: { label: string; done: boolean; href: string }[] | null; recent?: any[] }, f: Flash) {
+export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { name: string; time: string | null }[]; checklist: { label: string; done: boolean; href: string }[] | null; recent?: any[]; since?: string | null }, f: Flash) {
   const base = `/app/s/${ctx.shop.slug}`;
   const now = toLocal(clock.now(), ctx.shop.timezone).minutes;
   const live = d.day.bookings.filter((b: any) => b.status !== 'cancelled');
@@ -134,7 +135,7 @@ export function todayPage(ctx: Ctx, d: { date: string; day: any; nextFree: { nam
   const ago = (t: string) => { const m = Math.max(1, Math.round((clock.now().getTime() - new Date(t).getTime()) / 60000)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : 'ontem'; };
   const when = (t: string) => { const l = toLocal(new Date(t), ctx.shop.timezone); const x = new Date(l.date + 'T12:00:00Z'); return { d: l.date === d.date ? 'Hoje' : l.date === addDays(d.date, 1) ? 'Amanhã' : `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][x.getUTCDay()]} ${l.date.slice(8, 10)}/${l.date.slice(5, 7)}`, t: hhmm(l.minutes) }; };
   const recent = d.recent?.length ? h`<section class="block recent"><div class="block-head"><h2>Marcados pelo link</h2><span class="muted">últimas 48 h</span></div>
-      <ul class="rows">${d.recent.map((b: any) => { const w = when(b.starts_at); return h`<li class="row" style="--pc:${pc(b.professional_id)}"><a class="row-main" href="${base}/reserva/${b.id}"><span class="when"><b>${w.d}</b><span>${w.t}</span></span><span class="who"><b>${b.customer}</b><small>${b.services} · ${b.pro.split(' ')[0]}</small></span></a><span class="ago muted">${ago(b.created_at)}</span></li>`; })}</ul></section>` : '';
+      <ul class="rows">${d.recent.map((b: any) => { const w = when(b.starts_at); return h`<li class="row" style="--pc:${pc(b.professional_id)}"><a class="row-main" href="${base}/reserva/${b.id}"><span class="when"><b>${w.d}</b><span>${w.t}</span></span><span class="who"><b>${b.customer}${d.since && new Date(b.created_at) > new Date(d.since) ? h` <span class="new-tag">Novo</span>` : ''}</b><small>${b.services} · ${b.pro.split(' ')[0]}</small></span></a><span class="ago muted">${ago(b.created_at)}</span></li>`; })}</ul></section>` : '';
   return layout(ctx, 'hoje', `${hello}, ${ctx.user.name.split(' ')[0]}`, h`
     ${d.checklist ? h`<section class="block onboarding"><div class="block-head"><h2>Para começar a receber agendamentos</h2><span class="muted">${d.checklist.filter((c) => c.done).length} de ${d.checklist.length}</span></div>
       <ol class="steps">${d.checklist.map((c) => h`<li class="${c.done ? 'done' : ''}"><span class="tick">${c.done ? ICON.check : ''}</span><a href="${c.href}">${c.label}</a></li>`)}</ol></section>` : ''}
@@ -596,4 +597,16 @@ export function posterPage(s: { name: string; slug: string; theme: any }, url: s
 </main>
 <script src="/static/panel.js" defer></script>
 </body></html>`;
+}
+
+/* ---------- Trocar a própria senha ---------- */
+export function passwordPage(ctx: Ctx, f: Flash) {
+  const base = `/app/s/${ctx.shop.slug}`;
+  return layout(ctx, 'menu', 'Trocar minha senha', h`<form method="post" action="${base}/senha" class="block form" autocomplete="on">
+    <p class="hint">Conta: ${ctx.user.email}. Ao trocar, quem estiver logado com a senha antiga em outro aparelho sai.</p>
+    <div class="field"><label for="pa">Senha atual</label><input class="input" id="pa" name="current" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="pn">Senha nova</label><input class="input" id="pn" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pnh"><p class="hint" id="pnh">Pelo menos 8 caracteres.</p></div>
+    <div class="field"><label for="pc">Repita a senha nova</label><input class="input" id="pc" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+    <div class="row-btns"><button class="btn primary">Trocar senha</button><a class="btn" href="${base}/menu">Voltar</a></div>
+  </form>`, f);
 }

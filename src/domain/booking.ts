@@ -405,3 +405,14 @@ export async function recentOnline(db: Db, ctx: Ctx, limit = 8) {
     where b.source = 'online' and b.status in ('confirmed','pending') and b.created_at > now() - interval '48 hours' and b.starts_at >= $1 ${all ? '' : 'and b.professional_id = $3'}
     order by b.created_at desc limit $2`, all ? [now, limit] : [now, limit, ctx.professionalId]));
 }
+
+/** Quantos horários marcados pelo link a pessoa ainda não viu (desde a última vez que abriu o Hoje). */
+export async function unseenOnline(db: Db, ctx: Ctx): Promise<{ n: number; since: string | null }> {
+  const all = can(ctx, 'agenda.all');
+  const m = await db.system((q) => q.one('select coalesce(seen_bookings_at, created_at) since from memberships where shop_id = $1 and user_id = $2', [ctx.shop.id, ctx.user.id]));
+  if (!m) return { n: 0, since: null };
+  const r = await db.tenant(ctx.shop.id, (q) => q.one(`select count(*)::int n from bookings where source = 'online' and status in ('confirmed','pending') and created_at > $1 and starts_at >= $2 ${all ? '' : 'and professional_id = $3'}`,
+    all ? [m.since, clock.now()] : [m.since, clock.now(), ctx.professionalId]));
+  return { n: r?.n ?? 0, since: new Date(m.since).toISOString() };
+}
+export const markOnlineSeen = (db: Db, ctx: Ctx) => db.system((q) => q.exec('update memberships set seen_bookings_at = now() where shop_id = $1 and user_id = $2', [ctx.shop.id, ctx.user.id]));
