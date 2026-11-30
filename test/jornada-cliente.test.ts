@@ -54,7 +54,7 @@ describe('jornada pública de quem agenda', () => {
   test('calendário público e remarcação alcançam o prazo configurado', async () => {
     const later = '2026-12-23';
     const slots = await h.req(base + '?s=' + service + '&p=any&d=' + later);
-    assert.ok(slots.text.includes('d=' + later + '&amp;t='));
+    assert.ok(slots.text.includes('name="d" value="' + later + '"') && slots.text.includes('name="t" value="'), 'horários do dia escolhido para marcar');
     const book = await reserve(at(later, 600));
     assert.equal(book.status, 303);
     const receipt = book.location.split('?')[0];

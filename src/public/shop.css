@@ -238,3 +238,11 @@ button.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .brand-ic{flex:none;width:20px;height:20px;display:block}
 .lnk .brand-ic{width:18px;height:18px}
 .t-noturno .closed::before{background:#FF6B5F}
+
+/* horário: marca e confirma com Continuar */
+.slot-form .period{border:0;margin:0 0 14px;padding:0;min-width:0}
+.slot-form .period legend{padding:0;margin:0 0 8px;font-size:13px;font-weight:600;color:var(--muted)}
+label.slot{position:relative;cursor:pointer}
+label.slot input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+label.slot:has(input:checked){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+label.slot:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}

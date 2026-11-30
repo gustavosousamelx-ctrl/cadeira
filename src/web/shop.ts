@@ -141,11 +141,13 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
     step = 3;
     const slots = extra.slots || [];
     const groups = [['Manhã', 0, 720], ['Tarde', 720, 1080], ['Noite', 1080, 1440]].map(([l, a, b]) => [l, slots.filter((x) => x.min >= (a as number) && x.min < (b as number))] as const).filter((g) => g[1].length);
-    body = h`<h2>Escolha o horário</h2>${err}
+    body = h`<h2 id="horario">Escolha o horário</h2>${err}
       <nav class="days" aria-label="Dias">${(extra.days || []).map((x) => { const dt = new Date(x.date + 'T12:00:00Z'); const i = Math.round((Date.parse(x.date) - Date.parse(toLocal(clock.now(), d.shop.timezone).date)) / 864e5); const lab = i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : DOW[dt.getUTCDay()];
-        return x.n ? h`<a class="day ${sel.d === x.date ? 'on' : ''}" href="${base + qs({ s: sel.s, p: sel.p, d: x.date })}" ${sel.d === x.date ? raw('aria-current="date"') : ''}><small>${lab}</small><b>${dt.getUTCDate()}</b><em>${x.n} ${x.n === 1 ? 'vaga' : 'vagas'}</em></a>`
+        return x.n ? h`<a class="day ${sel.d === x.date ? 'on' : ''}" href="${base + qs({ s: sel.s, p: sel.p, d: x.date })}#horario" ${sel.d === x.date ? raw('aria-current="date"') : ''}><small>${lab}</small><b>${dt.getUTCDate()}</b><em>${x.n} ${x.n === 1 ? 'vaga' : 'vagas'}</em></a>`
           : h`<span class="day off"><small>${lab}</small><b>${dt.getUTCDate()}</b><em>${x.open ? 'lotado' : 'fechado'}</em></span>`; })}</nav>
-      ${groups.length ? groups.map(([l, ts]) => h`<div class="period"><h3>${l}</h3><div class="slots">${ts.map((x) => h`<a class="slot" href="${base + qs({ s: sel.s, p: sel.p, d: sel.d, t: x.startsAt })}">${x.time}</a>`)}</div></div>`) : h`<p class="empty">Sem horário livre neste dia. Escolha outro dia acima.</p>`}`;
+      ${groups.length ? h`<form method="get" action="${base}" class="menu-form slot-form">${sel.s.map((x) => h`<input type="hidden" name="s" value="${x}">`)}<input type="hidden" name="p" value="${sel.p}"><input type="hidden" name="d" value="${sel.d}">
+        ${groups.map(([l, ts]) => h`<fieldset class="period"><legend>${l}</legend><div class="slots">${ts.map((x) => h`<label class="slot"><input type="radio" name="t" value="${x.startsAt}" required><span>${x.time}</span></label>`)}</div></fieldset>`)}
+        <div class="bar"><span class="hint">Escolha um horário</span><button class="btn primary">Continuar</button></div></form>` : h`<p class="empty">Sem horário livre neste dia. Escolha outro dia acima.</p>`}`;
   } else {
     step = 4;
     body = h`<h2>Seus dados</h2>${err}

@@ -46,3 +46,11 @@
   document.addEventListener('pointerdown', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); was = i && i.checked ? i : null; });
   document.addEventListener('click', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); if (i && i === was) { was = null; setTimeout(() => { i.checked = false; }, 0); } });
 })();
+
+// agenda pública: a fileira de dias mostra o dia escolhido (não volta para o primeiro)
+(() => {
+  const on = document.querySelector('.days .on');
+  if (!on) return;
+  const row = on.parentElement;
+  row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+})();
