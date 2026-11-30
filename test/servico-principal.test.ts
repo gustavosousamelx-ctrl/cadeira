@@ -20,8 +20,8 @@ describe('serviço principal', () => {
     const panel = await E.req('/app/s/principal/servicos', { cookie: A.cookie });
     assert.match(panel.text, /name="main" value="1" checked/);
     const page = await E.req('/b/principal');
-    assert.match(page.text, new RegExp(`type="radio" name="s" value="${ids['Degradê']}"`));
-    assert.match(page.text, new RegExp(`type="checkbox" name="s" value="${ids['Sobrancelha']}"`));
+    assert.match(page.text, new RegExp(`type="radio"[^>]*name="s" value="${ids["Degradê"]}"`));
+    assert.match(page.text, new RegExp(`type="checkbox"[^>]*name="s" value="${ids["Sobrancelha"]}"`));
   });
 
   test('negócio novo já nasce com os cortes sugeridos como principais', async () => {

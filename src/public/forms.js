@@ -44,7 +44,7 @@
 (() => {
   let was = null;
   document.addEventListener('pointerdown', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); was = i && i.checked ? i : null; });
-  document.addEventListener('click', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); if (i && i === was) { was = null; setTimeout(() => { i.checked = false; }, 0); } });
+  document.addEventListener('click', (e) => { const i = e.target.closest?.('label.item')?.querySelector('input[type=radio]'); if (i && i === was) { was = null; setTimeout(() => { i.checked = false; i.dispatchEvent(new Event('change', { bubbles: true })); }, 0); } });
 })();
 
 // agenda pública: a fileira de dias mostra o dia escolhido (não volta para o primeiro)
@@ -53,4 +53,33 @@
   if (!on) return;
   const row = on.parentElement;
   row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+})();
+
+// cardápio: total na barra de baixo e adicional que já vem no combo fica desmarcado e apagado
+(() => {
+  const form = document.querySelector('form.menu-form:not(.slot-form)');
+  if (!form) return;
+  const hint = form.querySelector('.bar .hint');
+  const inputs = [...form.querySelectorAll('input[name=s][data-price]')];
+  if (!hint || !inputs.length) return;
+  const norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = (t) => norm(t).split(/[^a-z]+/).filter((w) => w.length > 2);
+  const brl = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
+  const dur = (m) => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
+  const update = () => {
+    const main = inputs.find((i) => i.type === 'radio' && i.checked);
+    const inMain = main ? new Set(words(main.dataset.name)) : new Set();
+    for (const i of inputs) {
+      if (i.type !== 'checkbox') continue;
+      const w = words(i.dataset.name), incl = !!main && w.length > 0 && w.every((x) => inMain.has(x));
+      if (incl && i.checked) i.checked = false;
+      i.disabled = incl; i.closest('.item').classList.toggle('incl', incl);
+    }
+    const on = inputs.filter((i) => i.checked);
+    if (!on.length) { hint.textContent = 'Escolha ao menos um serviço'; return; }
+    const p = on.reduce((s, i) => s + Number(i.dataset.price), 0), m = on.reduce((s, i) => s + Number(i.dataset.min), 0);
+    hint.innerHTML = '<b>' + brl(p) + '</b> · ' + dur(m);
+  };
+  form.addEventListener('change', update);
+  update();
 })();

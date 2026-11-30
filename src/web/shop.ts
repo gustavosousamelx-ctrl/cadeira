@@ -115,7 +115,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
     step = 1;
     // principais (como os cortes) viram escolha única; os demais somam
     const mains = d.services.filter((x) => x.main), extras = d.services.filter((x) => !x.main);
-    const row = (x: any, type: 'radio' | 'checkbox') => h`<li><label class="item"><input type="${type}" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
+    const row = (x: any, type: 'radio' | 'checkbox') => h`<li><label class="item"><input type="${type}" data-price="${x.price_cents}" data-min="${x.duration_min}" data-name="${x.name}" name="s" value="${x.id}" ${sel.s.includes(x.id) ? 'checked' : ''}>
           <span class="box">${ICON.check}</span><span class="what"><span class="nm">${x.name}</span>${x.description ? h`<span class="ds">${x.description}</span>` : ''}<span class="du">${ICON.clock}${x.duration_min} min</span></span><span class="pr">${brl(x.price_cents)}</span></label></li>`;
     // reservas guardadas neste celular: aparecem no topo, sem conta nem senha
     const mine = extra.mine?.length ? h`<section class="mine" aria-labelledby="mine-h"><h2 id="mine-h">Seus horários</h2>

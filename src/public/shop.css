@@ -108,14 +108,14 @@ button,input{font:inherit;color:inherit}
 .item .pr{font-variant-numeric:lining-nums tabular-nums;font-family:var(--f-display);font-weight:var(--display-weight);font-size:22px;line-height:1.1;white-space:nowrap;text-align:right}
 .t-salao .item .pr,.t-beleza .item .pr{font-size:21px}
 .t-limpo .item .pr{font-size:19px}
-.item:hover .nm{text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover){.item:hover .nm{text-decoration:underline;text-underline-offset:3px}}
 
 .pros{list-style:none;margin:0;padding:0}
 .pro{display:flex;gap:14px;align-items:center;padding:13px 2px;border-top:1px solid var(--line);text-decoration:none}
 .pros li:first-child .pro{border-top:0}
 .pro > span:nth-child(2){flex:1;display:grid;min-width:0}
 .pro small{color:var(--muted);font-size:14px}
-.pro:hover b{text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover){.pro:hover b{text-decoration:underline;text-underline-offset:3px}}
 .av{width:44px;height:44px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
 .av.photo{overflow:hidden;padding:0;width:56px;height:56px}.av.photo img{width:100%;height:100%;object-fit:cover;display:block}
 .av.any{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -246,3 +246,8 @@ label.slot{position:relative;cursor:pointer}
 label.slot input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 label.slot:has(input:checked){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 label.slot:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+
+/* adicional que já vem no combo escolhido */
+.item.incl{opacity:.5}
+.item.incl .ds::after{content:" · já vem no serviço escolhido";font-weight:600}
+.menu-form .bar .hint b{color:var(--ink)}
