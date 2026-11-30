@@ -47,7 +47,7 @@ button,input{font:inherit;color:inherit}
 .open{color:var(--ink);font-weight:600}
 .open::before,.closed::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#1E8A55;vertical-align:1px}
 .closed{color:var(--ink);font-weight:600}
-.closed::before{background:var(--muted)}
+.closed::before{background:#D6281F}
 .sh-quick{grid-area:quick;display:flex;gap:8px;padding-top:20px}
 .qbtn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .qbtn:hover{border-color:var(--ink)}
@@ -237,3 +237,4 @@ button.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* logos coloridos de WhatsApp e Instagram nos botões de contato */
 .brand-ic{flex:none;width:20px;height:20px;display:block}
 .lnk .brand-ic{width:18px;height:18px}
+.t-noturno .closed::before{background:#FF6B5F}
