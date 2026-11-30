@@ -164,7 +164,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
   </main>`, { desc: 'Agenda online, lembretes por WhatsApp, caixa e comissão para barbearias. Sem taxa por agendamento. Teste grátis.', user: o.user, home: true });
 }
 
-const FEATURE: Record<string, string> = { agenda: 'Agenda por profissional', pagina_publica: 'Página de agendamento com sua marca', servicos: 'Serviços e preços', equipe: 'Equipe com acessos separados', caixa: 'Caixa, comandas e fechamento do dia', clientes: 'Clientes e histórico', comissoes: 'Comissões calculadas', fidelidade: 'Fidelidade', lembretes: 'Lembretes por WhatsApp, com confirmação e remarcação pelo cliente', relatorios_avancados: 'Relatórios avançados', multiusuario_avancado: 'Permissões avançadas' };
+const FEATURE: Record<string, string> = { relatorios: 'Financeiro do mês: faturamento, ticket médio e relatórios', suporte_prioritario: 'Suporte prioritário no WhatsApp', agenda: 'Agenda por profissional', pagina_publica: 'Página de agendamento com sua marca', servicos: 'Serviços e preços', equipe: 'Equipe com acessos separados', caixa: 'Caixa, comandas e fechamento do dia', clientes: 'Clientes e histórico', comissoes: 'Comissões calculadas', fidelidade: 'Fidelidade', lembretes: 'Lembretes por WhatsApp, com confirmação e remarcação pelo cliente', relatorios_avancados: 'Relatórios avançados', multiusuario_avancado: 'Permissões avançadas' };
 const SOON = new Set(['fidelidade', 'relatorios_avancados', 'multiusuario_avancado']);
 
 /* ---------- contato, termos e privacidade ---------- */

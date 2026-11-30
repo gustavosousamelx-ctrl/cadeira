@@ -1,7 +1,7 @@
 // Fase 3: caixa (comanda, pagamentos, comissões, fechamento), financeiro, clientes (LGPD) e primeiros passos.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { env, firstIds, THU } from './helpers.ts';
+import { env, firstIds, THU , planosComLimite } from './helpers.ts';
 import { createBooking } from '../src/domain/booking.ts';
 import { contextFor, publicShop } from '../src/domain/accounts.ts';
 import { localToUtc } from '../src/lib/core.ts';
@@ -13,7 +13,7 @@ const flashOf = (r: any) => Buffer.from((r.cookies.find((c: string) => c.startsW
 describe('caixa e financeiro', () => {
   let E: any, A: any, shop: any, ids: any, ctx: any, bookingId = '', barberCookie = '', bruno = '';
   before(async () => {
-    E = await env(); A = await E.signupShop('sigma');
+    E = await env(); await planosComLimite(E.db); A = await E.signupShop('sigma');
     shop = (await publicShop(E.db, 'sigma'))!; ids = await firstIds(E.db, shop.id);
     await E.req(`/app/s/sigma/equipe/${ids.pros[0].id}`, { cookie: A.cookie, form: { name: 'Dono sigma', title: '', commission: '40' } });
     await E.req('/app/s/sigma/equipe', { cookie: A.cookie, form: { name: 'Bruno Lâmina', title: '', commission: '50' } });

@@ -52,5 +52,6 @@ export async function planosComLimite(db: Db) {
   await db.system((q) => q.exec(`update plans set per_professional = false, active = true,
     name = case id when 'essencial' then 'Essencial' when 'profissional' then 'Profissional' when 'gestao' then 'Gestão' else name end,
     max_professionals = case id when 'essencial' then 2 when 'profissional' then 6 when 'solo' then 1 else null end,
-    price_cents = case id when 'essencial' then 4990 when 'profissional' then 8990 when 'gestao' then 14990 else price_cents end`));
+    price_cents = case id when 'essencial' then 4990 when 'profissional' then 8990 when 'gestao' then 14990 else price_cents end,
+    features = features || '["caixa","clientes","relatorios"]'::jsonb`));
 }

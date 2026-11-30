@@ -674,6 +674,18 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   }
 
   /* ---------- caixa ---------- */
+  // recursos por plano: caixa (Intermediário e Completo) e financeiro (Completo). Conferido no servidor.
+  const planGate = (feature: string, plano: string, oque: string) => async (c: C, next: () => Promise<void>) => {
+    const ctx = await ctxOf(c);
+    if (await planHas(db, ctx.shop.id, feature)) return next();
+    // "Atendido" leva para a comanda: sem caixa no plano, volta para o Hoje com o atendimento registrado
+    if (c.req.method === 'GET' && c.req.path.endsWith('/caixa/comanda')) return go(c, `/app/s/${ctx.shop.slug}`, { ok: 'status' });
+    if (c.req.method !== 'GET') throw new AppError(403, 'plan', `${oque} faz parte do plano ${plano}.`);
+    return c.html(panel.upgradePage(ctx, oque, plano), 403);
+  };
+  app.use(P('/caixa'), planGate('caixa', 'Intermediário', 'O caixa com comandas'));
+  app.use(P('/caixa/*'), planGate('caixa', 'Intermediário', 'O caixa com comandas'));
+  app.use(P('/financeiro'), planGate('relatorios', 'Completo', 'O financeiro do mês'));
   app.get(P('/caixa'), async (c) => {
     const ctx = await ctxOf(c);
     let day = c.req.query('date') || today(ctx); if (!isDate(day)) day = today(ctx);

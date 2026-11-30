@@ -612,3 +612,11 @@ export function passwordPage(ctx: Ctx, f: Flash) {
     <div class="row-btns"><button class="btn primary">Trocar senha</button><a class="btn" href="${base}/menu">Voltar</a></div>
   </form>`, f);
 }
+
+/** Recurso fora do plano: explica e leva para a assinatura (sem quebrar o resto do painel). */
+export function upgradePage(ctx: Ctx, oque: string, plano: string) {
+  const base = `/app/s/${ctx.shop.slug}`;
+  return layout(ctx, '', 'Disponível em outro plano', h`<section class="block"><h2>${oque} faz parte do plano ${plano}</h2>
+    <p>Para usar, mude para o plano ${plano}. O preço é por barbeiro ativo, sem fidelidade.</p>
+    <div class="row-btns">${can(ctx, 'billing.manage') ? h`<a class="btn primary" href="${base}/assinatura">Ver planos</a>` : ''}<a class="btn" href="${base}">Voltar ao Hoje</a></div></section>`);
+}

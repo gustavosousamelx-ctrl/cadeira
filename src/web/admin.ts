@@ -7,7 +7,7 @@ const dt = (d: any) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit',
 const day = (d: any) => d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }) : '—';
 export const subChip = (s?: string) => s ? h`<span class="st sub-${s}">${SUB_LABEL[s as keyof typeof SUB_LABEL] ?? s}</span>` : h`<span class="muted">—</span>`;
 export const payChip = (s: string) => h`<span class="st pay-${s}">${PAY_LABEL[s] ?? s}</span>`;
-const FEATURE: Record<string, string> = { caixa: 'Caixa e comandas', clientes: 'Clientes e histórico', agenda: 'Agenda por profissional', pagina_publica: 'Página de agendamento', servicos: 'Serviços e preços', equipe: 'Equipe com acessos', comissoes: 'Comissões', fidelidade: 'Fidelidade', lembretes: 'Lembretes', relatorios_avancados: 'Relatórios avançados', multiusuario_avancado: 'Permissões avançadas' };
+const FEATURE: Record<string, string> = { relatorios: 'Financeiro do mês: faturamento, ticket médio e relatórios', suporte_prioritario: 'Suporte prioritário no WhatsApp', caixa: 'Caixa e comandas', clientes: 'Clientes e histórico', agenda: 'Agenda por profissional', pagina_publica: 'Página de agendamento', servicos: 'Serviços e preços', equipe: 'Equipe com acessos', comissoes: 'Comissões', fidelidade: 'Fidelidade', lembretes: 'Lembretes', relatorios_avancados: 'Relatórios avançados', multiusuario_avancado: 'Permissões avançadas' };
 export const featureLabel = (f: string) => FEATURE[f] ?? f;
 
 function layout(u: User, active: string, title: string, content: Safe, f: { ok?: string; err?: string } = {}) {
