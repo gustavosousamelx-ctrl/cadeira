@@ -129,7 +129,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     <section class="roles"><div class="wrap roles-grid">
       <div>
         <h2>Cada um entra com o próprio acesso.</h2>
-        <p class="body">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. O sistema confere a permissão em cada tela, não só no menu.</p>
+        <p class="body">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. O sistema confere a permissão em cada tela, não só no menu. O caixa e as comissões entram a partir do plano Intermediário, e o financeiro do mês, no Completo.</p>
       </div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="O que cada função vê"><table class="rtable">
         <thead><tr><th scope="col"><span class="sr">Recurso</span></th><th scope="col">Dono</th><th scope="col">Gerente</th><th scope="col">Recepção</th><th scope="col">Barbeiro</th></tr></thead>
