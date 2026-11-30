@@ -81,3 +81,9 @@ export const MESSAGES: Record<string, string> = {
 };
 export const flash = (key?: string, err?: string) => err ? h`<div class="flash err" role="alert">${err}</div>` : key && MESSAGES[key] ? h`<div class="flash ok" role="status">${MESSAGES[key]}</div>` : '';
 export const platformName = () => PLATFORM.name;
+
+/** Logos coloridos das marcas (para os botões de contato da página pública). Cores fixas, legíveis no claro e no escuro. */
+export const BRAND = {
+  whatsapp: raw('<svg class="brand-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M9.1 7.2c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.2s.9 2.6 1.1 2.7c.1.2 1.8 2.9 4.5 4 2.2.9 2.7.7 3.2.7.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-1.9-.9c-.3-.1-.5-.1-.7.1l-.8 1c-.2.2-.3.2-.6.1-.3-.2-1.2-.4-2.2-1.4-.8-.7-1.4-1.6-1.5-1.9-.2-.3 0-.4.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5z"/></svg>'),
+  instagram: raw('<svg class="brand-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><defs><linearGradient id="cad-ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".65" stop-color="#D62976"/><stop offset="1" stop-color="#962FBF"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#cad-ig)"/><rect x="6" y="6" width="12" height="12" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/></svg>'),
+};

@@ -1,4 +1,4 @@
-import { h, raw, doc, ICON, Safe } from './html.ts';
+import { BRAND, h, raw, doc, ICON, Safe } from './html.ts';
 import type { Shop } from '../domain/accounts.ts';
 import { resolveTheme, themeVars } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, toLocal, clock, addDays, newToken } from '../lib/core.ts';
@@ -54,8 +54,8 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
   if (shopH.length) info.push(h`<section class="si-hours"><h2>Horários</h2><dl class="hours">${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const iv = shopH.filter((x) => x.weekday === wd), on = wd === nowL.weekday ? 'today' : ''; return h`<dt class="${on}">${DOWL[wd]}${on ? h`<span class="sr"> (hoje)</span>` : ''}</dt><dd class="${on} ${iv.length ? '' : 'off'}">${iv.length ? iv.map((x) => `${hhmm(x.start_min)}–${hhmm(x.end_min)}`).join(', ') : 'Fechado'}</dd>`; })}</dl></section>`);
   if (s.address) info.push(h`<section class="si-addr"><h2>Endereço</h2><p>${s.address}</p><p><a class="lnk" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${ICON.pin} Abrir no mapa</a></p></section>`);
   if (s.phone || s.instagram) info.push(h`<section class="si-contact"><h2>Contato</h2>
-      ${s.phone ? h`<p><a class="lnk" href="${waLink(s.phone)}" target="_blank" rel="noopener">${ICON.chat} WhatsApp <span class="sel">${phone}</span></a></p>` : ''}
-      ${s.instagram ? h`<p><a class="lnk" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${ICON.insta} @${s.instagram}</a></p>` : ''}
+      ${s.phone ? h`<p><a class="lnk" href="${waLink(s.phone)}" target="_blank" rel="noopener">${BRAND.whatsapp} WhatsApp <span class="sel">${phone}</span></a></p>` : ''}
+      ${s.instagram ? h`<p><a class="lnk" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${BRAND.instagram} @${s.instagram}</a></p>` : ''}
     </section>`);
   const body = h`
   ${s.is_demo ? h`<div class="demo-note">${words(s.niche).Shop} de demonstração do ${PLATFORM.name}. Os agendamentos feitos aqui são de teste.</div>` : ''}
@@ -69,8 +69,8 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
         <p class="sh-meta"><span class="sh-status">${status}</span>${s.address ? h`<a class="sh-addr" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${ICON.pin}<span>${s.address}</span></a>` : ''}</p>
       </div>
       ${s.phone || s.instagram ? h`<p class="sh-quick">
-        ${s.phone ? h`<a class="qbtn" href="${waLink(s.phone)}" target="_blank" rel="noopener">${ICON.chat} WhatsApp</a>` : ''}
-        ${s.instagram ? h`<a class="qbtn" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${ICON.insta} Instagram</a>` : ''}
+        ${s.phone ? h`<a class="qbtn" href="${waLink(s.phone)}" target="_blank" rel="noopener">${BRAND.whatsapp} WhatsApp</a>` : ''}
+        ${s.instagram ? h`<a class="qbtn" href="https://instagram.com/${s.instagram}" target="_blank" rel="noopener">${BRAND.instagram} Instagram</a>` : ''}
       </p>` : ''}
     </div>
   </header>
