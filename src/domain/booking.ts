@@ -52,6 +52,7 @@ export async function quote(q: Q, serviceIds: string[]): Promise<Quote> {
  * Carrega os dados do período uma vez (4 consultas) em vez de repetir por dia.
  */
 export async function availabilityRange(q: Q, shop: Shop, o: { from: string; days: number; serviceIds: string[]; professionalId: string | 'any'; staff?: boolean; fixedDuration?: number; exceptBooking?: string }, now = clock.now()) {
+  if (o.professionalId !== 'any' && !z.string().uuid().safeParse(o.professionalId).success) throw invalid('Profissional inválido.');
   if (!isDate(o.from)) throw invalid('Data inválida.');
   const days = Math.max(1, Math.min(31, o.days));
   // remarcação usa a duração já combinada na reserva (o serviço pode ter mudado ou saído do cardápio)

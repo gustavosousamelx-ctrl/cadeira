@@ -88,3 +88,17 @@ test('cancelamento e remarcação simultâneos geram um evento por mudança', as
   assert.equal(events.filter((event) => event.note?.startsWith('Remarcado pelo cliente')).length, 1);
   assert.equal(events.filter((event) => event.to_status === 'cancelled').length, 1);
 });
+
+test('dois pedidos de recuperação deixam apenas um link válido por conta', async () => {
+  assert.ok(db);
+  const h = http(createApp(db, { billing: null }));
+  const email = 'recuperacao@example.test';
+  await h.signupShop('pgrecuperacao', email);
+  const { requestPasswordReset, resetTokenValid } = await import('../src/domain/accounts.ts');
+  const requests = await Promise.all([
+    requestPasswordReset(db, email, 'local'), requestPasswordReset(db, email, 'local'),
+  ]);
+  assert.ok(requests[0] && requests[1]);
+  const valid = await Promise.all([resetTokenValid(db, requests[0].token), resetTokenValid(db, requests[1].token)]);
+  assert.equal(valid.filter(Boolean).length, 1);
+});

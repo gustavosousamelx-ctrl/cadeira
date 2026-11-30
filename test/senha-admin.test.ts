@@ -24,7 +24,8 @@ describe('senha nova pelo admin', () => {
   test('admin cria senha nova: aparece uma vez, a nova entra, a antiga e a sessão aberta caem', async () => {
     const page = await E.req(`/admin/barbearias/${shopId}`, { cookie: ADM.cookie });
     assert.match(page.text, /Criar senha nova/);
-    const r = await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: userId } });
+    assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: userId } })).status, 422);
+    const r = await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { confirmar: '1', user: userId } });
     assert.equal(r.status, 200);
     assert.equal(r.res.headers.get('cache-control'), 'no-store');
     const pw = r.text.match(/<code>([a-z2-9-]{14})<\/code>/)![1];
@@ -42,7 +43,7 @@ describe('senha nova pelo admin', () => {
 
   test('pessoa de outro negócio ou id inválido: 404', async () => {
     const other = (await E.db.system((q) => q.one("select id from users where email = 'chefe@teste.com.br'")))!.id;
-    assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: other } })).status, 404);
-    assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { user: 'x' } })).status, 404);
+    assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { confirmar: '1', user: other } })).status, 404);
+    assert.equal((await E.req(`/admin/barbearias/${shopId}/senha`, { cookie: ADM.cookie, form: { confirmar: '1', user: 'x' } })).status, 404);
   });
 });

@@ -62,7 +62,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       // CSRF: além de SameSite=Lax, recusa POST vindo de outra origem
       const origin = c.req.header('origin'), site = c.req.header('sec-fetch-site');
       const host = c.req.header('host');
-      if ((origin && origin !== 'null' && host && new URL(origin).host !== host) || site === 'cross-site') return c.text('Origem não permitida.', 403);
+      const protocol = opts.secureCookies ? 'https:' : new URL(c.req.url).protocol;
+      // "Origin: null" é o que o navegador manda em páginas com Referrer-Policy no-referrer (a página da reserva do
+      // cliente): só vale se o próprio navegador disser que o envio veio deste site (Sec-Fetch-Site: same-origin)
+      const nullOk = origin === 'null' && site === 'same-origin';
+      if ((origin !== undefined && !nullOk && origin !== protocol + '//' + host) || (site !== undefined && site !== 'same-origin' && site !== 'none')) return c.text('Origem não permitida.', 403);
     }
     await next();
     c.header('X-Content-Type-Options', 'nosniff');
@@ -853,6 +857,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/admin/barbearias/:id', async (c) => c.html(adminView.shopPage(c.get('user')!, await admin.shopDetail(db, c.req.param('id')), takeFlash(c))));
   app.post('/admin/barbearias/:id/senha', async (c) => {
     const f = await form(c), id = c.req.param('id');
+    if (f.confirmar !== '1') return c.text('Confirme a troca de senha.', 422);
     const r = await admin.setTemporaryPassword(db, c.get('user')!, id, f.user);
     const shop = (await admin.shopDetail(db, id)).shop;
     c.header('Cache-Control', 'no-store');
@@ -860,7 +865,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.post('/admin/barbearias/:id/pix', async (c) => { const id = c.req.param('id'); const r = await admin.registerPixPayment(db, c.get('user')!, id, await form(c)); void r; return adminGo(c, `/admin/barbearias/${id}`, { ok: 'pix' }); });
   app.post('/admin/barbearias/:id/plano', async (c) => { const id = c.req.param('id'); await admin.changePlan(db, c.get('user')!, id, (await form(c)).plan); return adminGo(c, `/admin/barbearias/${id}`, { ok: 'plan_changed' }); });
-  app.post('/admin/barbearias/:id/suspender', async (c) => { const id = c.req.param('id'); await admin.suspendAccess(db, c.get('user')!, id); return adminGo(c, `/admin/barbearias/${id}`, { ok: 'suspended' }); });
+  app.post('/admin/barbearias/:id/suspender', async (c) => { const id = c.req.param('id'); if ((await form(c)).confirmar !== '1') return c.text('Confirme a suspensão.', 422); await admin.suspendAccess(db, c.get('user')!, id); return adminGo(c, `/admin/barbearias/${id}`, { ok: 'suspended' }); });
   app.post('/admin/barbearias/:id/estender', async (c) => { const f = await form(c); await admin.extendTrial(db, c.get('user')!, c.req.param('id'), Number(f.days)); return adminGo(c, `/admin/barbearias/${c.req.param('id')}`, { ok: 'saved' }); });
   app.get('/admin/planos', async (c) => c.html(adminView.plansPage(c.get('user')!, await admin.allPlans(db), await admin.getSettings(db), takeFlash(c))));
   app.post('/admin/planos/:id', async (c) => { await admin.savePlan(db, c.get('user')!, c.req.param('id'), await form(c)); return adminGo(c, '/admin/planos', { ok: 'saved' }); });

@@ -47,7 +47,8 @@ describe('acesso pelo admin', () => {
   test('trocar plano sem cobrar e suspender o acesso', async () => {
     await E.req(`/admin/barbearias/${id}/plano`, { cookie: ADM.cookie, form: { plan: 'profissional' } });
     assert.equal((await sub())!.plan_id, 'profissional');
-    await E.req(`/admin/barbearias/${id}/suspender`, { cookie: ADM.cookie, form: {} });
+    assert.equal((await E.req(`/admin/barbearias/${id}/suspender`, { cookie: ADM.cookie, form: {} })).status, 422);
+    await E.req(`/admin/barbearias/${id}/suspender`, { cookie: ADM.cookie, form: { confirmar: '1' } });
     assert.equal((await sub())!.status, 'expired');
     const panel = await E.req('/app/s/cliente-pix', { cookie: A.cookie });
     assert.match(panel.text, /suspensa/i);

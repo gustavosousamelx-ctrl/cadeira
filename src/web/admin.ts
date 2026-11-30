@@ -72,13 +72,13 @@ export function shopPage(u: User, d: any, f: any) {
       </form>
       <div class="row-btns">
         <form method="post" action="/admin/barbearias/${d.shop.id}/plano" class="inline-form"><label class="sr" for="pc2">Trocar plano</label><select class="input sm" id="pc2" name="plan">${(d.plans ?? []).filter((p: any) => p.active).map((p: any) => h`<option value="${p.id}" ${p.id === s?.plan_id ? 'selected' : ''}>${p.name}</option>`)}</select><button class="btn sm">Trocar plano sem cobrar</button></form>
-        ${s && s.status !== 'expired' ? h`<form method="post" action="/admin/barbearias/${d.shop.id}/suspender"><button class="btn sm ghost">Suspender acesso agora</button></form>` : ''}
+        ${s && s.status !== 'expired' ? h`<form method="post" action="/admin/barbearias/${d.shop.id}/suspender"><label><input type="checkbox" required name="confirmar" value="1"> Confirmo a suspensão deste negócio</label><button class="btn sm ghost">Suspender acesso agora</button></form>` : ''}
       </div>
     </section>
     <section class="block"><h2>Acesso ao painel</h2>
       <p class="hint">Se alguém esqueceu a senha, crie uma senha nova e mande para a pessoa pelo WhatsApp. A senha antiga deixa de funcionar na hora.</p>
       <ul class="rows">${(d.members ?? []).map((m: any) => h`<li class="row"><span class="who"><b>${m.name}</b><small>${m.email} · ${ROLE[m.role] ?? m.role}</small></span>
-        ${m.is_platform_admin ? h`<span class="muted">administrador</span>` : h`<form method="post" action="/admin/barbearias/${d.shop.id}/senha"><input type="hidden" name="user" value="${m.id}"><button class="btn sm">Criar senha nova</button></form>`}</li>`)}</ul>
+        ${m.is_platform_admin ? h`<span class="muted">administrador</span>` : h`<form method="post" action="/admin/barbearias/${d.shop.id}/senha"><input type="hidden" name="user" value="${m.id}"><label><input type="checkbox" required name="confirmar" value="1"> Confirmo a troca de senha de ${m.email}</label><button class="btn sm">Criar senha nova</button></form>`}</li>`)}</ul>
     </section>
     <section class="block"><h2>Cobranças</h2>${paymentsTable(d.payments)}</section>`, f);
 }

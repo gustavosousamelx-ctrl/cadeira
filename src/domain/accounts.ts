@@ -136,7 +136,7 @@ export async function requestPasswordReset(db: Db, rawEmail: string, ip: string)
   if (!z.string().email().safeParse(email).success) throw invalid('Informe um e-mail válido.');
   try { rateLimit(`reset-email:${email}`, 3, 60 * 60_000); } catch { return null; } // excesso por e-mail: silencioso, a resposta é a mesma
   return db.system(async (q) => {
-    const u = await q.one('select id, name from users where email = $1', [email]);
+    const u = await q.one('select id, name from users where email = $1 for update', [email]);
     if (!u) return null;
     const token = newToken(32);
     await q.exec('delete from password_resets where user_id = $1 and used_at is null', [u.id]); // só o link mais recente vale
@@ -156,8 +156,13 @@ export async function resetPassword(db: Db, token: string, password: string, con
   if (password !== confirm) throw invalid('As duas senhas não são iguais.');
   const hash = await hashPassword(password);
   return db.system(async (q) => {
+    // Pedido e consumo serializam pela mesma conta, sempre antes de alterar os tokens.
+    const tokenHash = sha256(token);
+    const owner = await q.one(`select u.id from users u join password_resets r on r.user_id = u.id
+      where r.token_hash = $1 and r.used_at is null and r.expires_at > now() for update of u`, [tokenHash]);
+    if (!owner) throw invalid('Link inválido ou vencido. Peça outro.');
     // marca como usado na mesma operação que lê: dois envios simultâneos não usam o mesmo link
-    const r = await q.one(`update password_resets set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning user_id`, [sha256(token)]);
+    const r = await q.one(`update password_resets set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning user_id`, [tokenHash]);
     if (!r) throw invalid('Link inválido ou vencido. Peça outro.');
     const u = await q.one('update users set password_hash = $2 where id = $1 returning email, name', [r.user_id, hash]);
     await q.exec('delete from sessions where user_id = $1', [r.user_id]);
