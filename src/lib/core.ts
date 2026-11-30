@@ -90,8 +90,16 @@ export const slugify = (s: string) => normalizeSlug(s);
 
 /* ---------- limite de requisições (memória; trocar por Redis com várias instâncias) ---------- */
 const buckets = new Map<string, { n: number; reset: number }>();
+const MAX_BUCKETS = 200_000;
+/** Tira as janelas vencidas (senão a lista cresce para sempre com IPs novos e pode esgotar a memória). */
+function purgeBuckets(now: number) { for (const [k, v] of buckets) if (v.reset < now) buckets.delete(k); }
+let lastPurge = 0;
 export function rateLimit(key: string, max: number, windowMs: number) {
-  const now = Date.now(), b = buckets.get(key);
+  const now = Date.now();
+  if (now - lastPurge > 60_000 || buckets.size > MAX_BUCKETS) { purgeBuckets(now); lastPurge = now; }
+  // mesmo depois de limpar, um volume absurdo de chaves novas não pode crescer sem fim: recusa em vez de cair
+  if (buckets.size > MAX_BUCKETS && !buckets.has(key)) throw new AppError(429, 'rate_limited', 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
+  const b = buckets.get(key);
   if (!b || b.reset < now) { buckets.set(key, { n: 1, reset: now + windowMs }); return; }
   if (++b.n > max) throw new AppError(429, 'rate_limited', 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
 }

@@ -107,6 +107,7 @@ const SESSION_DAYS = 30;
 export async function login(db: Db, email: string, password: string, ip: string) {
   email = String(email || '').trim().toLowerCase();
   rateLimit(`login:${ip}:${email}`, 8, 15 * 60_000);
+  rateLimit(`login-ip:${ip}`, 30, 15 * 60_000); // muitas contas diferentes a partir do mesmo IP (senhas comuns em massa)
   rateLimit(`login-email:${email}`, 30, 60 * 60_000); // tentativas distribuídas em vários IPs contra a mesma conta
   const u = await db.system((q) => q.one('select id, password_hash from users where email = $1', [email]));
   // compara mesmo quando o e-mail não existe, para não revelar quais e-mails têm conta pelo tempo de resposta

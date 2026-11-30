@@ -74,6 +74,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!c.res.headers.get('Referrer-Policy')) c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     c.header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; frame-ancestors 'none'; base-uri 'none'");
   });
+  // teto geral por IP: um robô não consegue martelar o site (arquivos estáticos e checagens de saúde ficam fora)
+  app.use('*', async (c, next) => {
+    const p = c.req.path;
+    if (!/^\/(static|vivo|saude|favicon|robots|manifest|apple-touch)/.test(p)) rateLimit(`all:${ip(c)}`, 600, 60_000);
+    await next();
+  });
   app.use('*', async (c, next) => { c.set('user', await userFromSession(db, getCookie(c, 'sid'))); await next(); });
 
   const ip = (c: C) => {

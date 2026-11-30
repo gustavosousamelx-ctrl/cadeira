@@ -41,21 +41,21 @@ describe('planos por barbeiro', () => {
 describe('cada plano libera só o que tem', () => {
   let E: Awaited<ReturnType<typeof env>>, A: any, id: string;
   const plano = (p: string) => E.db.system((q) => q.exec('update saas_subscriptions set plan_id = $2 where shop_id = $1', [id, p]));
-  before(async () => { E = await env(); A = await E.signupShop('planos'); id = (await E.db.system((q) => q.one("select id from shops where slug = 'planos'")))!.id; });
+  before(async () => { E = await env(); A = await E.signupShop('loja-planos'); id = (await E.db.system((q) => q.one("select id from shops where slug = 'loja-planos'")))!.id; });
   after(() => E.db.close());
   test('Básico: sem caixa nem financeiro; Intermediário: caixa sem financeiro; Completo: tudo', async () => {
     await plano('essencial');
-    const cx = await E.req('/app/s/planos/caixa', { cookie: A.cookie });
+    const cx = await E.req('/app/s/loja-planos/caixa', { cookie: A.cookie });
     assert.equal(cx.status, 403); assert.match(cx.text, /faz parte do plano Intermediário/);
-    assert.equal((await E.req('/app/s/planos/caixa/comanda', { cookie: A.cookie })).location, '/app/s/planos', 'atendido volta para o Hoje');
-    assert.notEqual((await E.req('/app/s/planos/caixa/fechar', { cookie: A.cookie, form: {} })).status, 303, 'ação bloqueada no servidor');
-    assert.equal((await E.req('/app/s/planos/financeiro', { cookie: A.cookie })).status, 403);
-    assert.equal((await E.req('/app/s/planos/agenda', { cookie: A.cookie })).status, 200, 'agenda continua');
+    assert.equal((await E.req('/app/s/loja-planos/caixa/comanda', { cookie: A.cookie })).location, '/app/s/loja-planos', 'atendido volta para o Hoje');
+    assert.notEqual((await E.req('/app/s/loja-planos/caixa/fechar', { cookie: A.cookie, form: {} })).status, 303, 'ação bloqueada no servidor');
+    assert.equal((await E.req('/app/s/loja-planos/financeiro', { cookie: A.cookie })).status, 403);
+    assert.equal((await E.req('/app/s/loja-planos/agenda', { cookie: A.cookie })).status, 200, 'agenda continua');
     await plano('profissional');
-    assert.equal((await E.req('/app/s/planos/caixa', { cookie: A.cookie })).status, 200);
-    const fin = await E.req('/app/s/planos/financeiro', { cookie: A.cookie });
+    assert.equal((await E.req('/app/s/loja-planos/caixa', { cookie: A.cookie })).status, 200);
+    const fin = await E.req('/app/s/loja-planos/financeiro', { cookie: A.cookie });
     assert.equal(fin.status, 403); assert.match(fin.text, /plano Completo/);
     await plano('gestao');
-    assert.equal((await E.req('/app/s/planos/financeiro', { cookie: A.cookie })).status, 200);
+    assert.equal((await E.req('/app/s/loja-planos/financeiro', { cookie: A.cookie })).status, 200);
   });
 });
