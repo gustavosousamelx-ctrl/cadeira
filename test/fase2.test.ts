@@ -6,7 +6,7 @@ import { createApp } from '../src/app.ts';
 import { sandboxProvider } from '../src/billing/providers.ts';
 import { sweep, reconcile } from '../src/billing/billing.ts';
 import { clock, resetRateLimits, localToUtc } from '../src/lib/core.ts';
-import { http, NOW, firstIds } from './helpers.ts';
+import { http, NOW, firstIds , planosComLimite } from './helpers.ts';
 
 const DAY = 86_400_000;
 const at = (d: Date) => { clock.now = () => d; };
@@ -17,7 +17,7 @@ async function setup() {
   const db = await openDb();
   const prov = sandboxProvider(db, 'segredo-de-teste');
   const app = createApp(db, { billing: prov });
-  await db.system((q) => q.exec(`update plans set price_cents = case id when 'essencial' then 4990 when 'profissional' then 8990 else 14990 end`));
+  await planosComLimite(db);
   const H = http(app);
   const hook = async (body: string, sig?: string) => {
     const res = await app.request('/webhooks/billing/sandbox', { method: 'POST', body, headers: { host: 'localhost', 'content-type': 'application/json', 'x-sandbox-signature': sig ?? prov.sign(body) } });

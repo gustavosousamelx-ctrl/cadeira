@@ -6,7 +6,7 @@ import { sandboxProvider } from '../src/billing/providers.ts';
 import { loadSub, sweep } from '../src/billing/billing.ts';
 import { memoryMailer } from '../src/lib/mail.ts';
 import { clock, resetRateLimits } from '../src/lib/core.ts';
-import { http, NOW, shopRow } from './helpers.ts';
+import { http, NOW, shopRow , planosComLimite } from './helpers.ts';
 
 describe('operações da plataforma com dados de teste', () => {
   let db: Db, h: ReturnType<typeof http>, offline: ReturnType<typeof http>;
@@ -15,7 +15,7 @@ describe('operações da plataforma com dados de teste', () => {
   before(async () => {
     clock.now = () => NOW;
     resetRateLimits();
-    db = await openDb();
+    db = await openDb(); await planosComLimite(db);
     provider = sandboxProvider(db, 'simulacao-local');
     h = http(createApp(db, { billing: provider, mailer: memoryMailer() }));
     offline = http(createApp(db, { billing: null, mailer: memoryMailer() }));

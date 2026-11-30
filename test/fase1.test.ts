@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { env, firstIds, shopRow, THU, http } from './helpers.ts';
+import { env, firstIds, shopRow, THU, http , planosComLimite } from './helpers.ts';
 import { openDb } from '../src/db/db.ts';
 import { createApp } from '../src/app.ts';
 import { availability, createBooking, quote } from '../src/domain/booking.ts';
@@ -16,7 +16,7 @@ const T = (date: string, hhmm: string) => { const [h, m] = hhmm.split(':').map(N
 
 describe('multiempresa', () => {
   let E: Awaited<ReturnType<typeof env>>, A: any, B: any;
-  before(async () => { E = await env(); A = await E.signupShop('alfa'); B = await E.signupShop('beta'); });
+  before(async () => { E = await env(); await planosComLimite(E.db); A = await E.signupShop('alfa'); B = await E.signupShop('beta'); });
   after(() => E.db.close());
 
   test('cadastro de dois estabelecimentos provisiona ambientes independentes', async () => {
@@ -93,7 +93,7 @@ describe('multiempresa', () => {
 describe('agenda e reservas', () => {
   let E: Awaited<ReturnType<typeof env>>, A: any, shop: any, ids: any;
   before(async () => {
-    E = await env(); A = await E.signupShop('gama');
+    E = await env(); await planosComLimite(E.db); A = await E.signupShop('gama');
     await E.req('/app/s/gama/pagina/publicar', { cookie: A.cookie, form: {} });
     shop = await publicShop(E.db, 'gama'); ids = await firstIds(E.db, shop.id);
   });
@@ -185,7 +185,7 @@ describe('agenda e reservas', () => {
 describe('papéis e permissões', () => {
   let E: Awaited<ReturnType<typeof env>>, A: any, shop: any, ids: any, barberCookie = '', recCookie = '', p2 = '';
   before(async () => {
-    E = await env(); A = await E.signupShop('delta');
+    E = await env(); await planosComLimite(E.db); A = await E.signupShop('delta');
     shop = await publicShop(E.db, 'delta');
     await E.req('/app/s/delta/equipe', { cookie: A.cookie, form: { name: 'João Barbeiro', title: '', commission: '40' } });
     ids = await firstIds(E.db, shop.id); p2 = ids.pros.find((p: any) => p.name === 'João Barbeiro').id;

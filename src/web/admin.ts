@@ -63,8 +63,9 @@ export function shopPage(u: User, d: any, f: any) {
     </div>
     <section class="block" id="acesso"><h2>Plano e liberação</h2>
       <p class="hint">Recebeu o Pix? Registre aqui: o acesso fica liberado até a data nova e o pagamento entra em Cobranças.</p>
+      ${(() => { const cur = (d.plans ?? []).find((p: any) => p.id === s?.plan_id); const n = Math.max(1, d.counts?.pros ?? 1); return cur?.per_professional ? h`<p class="hint">Este negócio tem <b>${n} ${n === 1 ? "barbeiro ativo" : "barbeiros ativos"}</b>. No plano ${cur.name}: ${n} × ${brl(cur.price_cents)} = <b>${brl(n * cur.price_cents)} por mês</b>.</p>` : ""; })()}
       <form method="post" action="/admin/barbearias/${d.shop.id}/pix" class="grid3">
-        <div class="field"><label for="pp">Plano</label><select class="input" id="pp" name="plan">${(d.plans ?? []).filter((p: any) => p.active || p.id === s?.plan_id).map((p: any) => h`<option value="${p.id}" ${p.id === s?.plan_id ? 'selected' : ''}>${p.name} · ${brl(p.price_cents)}/mês${p.max_professionals ? ` · até ${p.max_professionals} prof.` : ''}</option>`)}</select></div>
+        <div class="field"><label for="pp">Plano</label><select class="input" id="pp" name="plan">${(d.plans ?? []).filter((p: any) => p.active || p.id === s?.plan_id).map((p: any) => h`<option value="${p.id}" ${p.id === s?.plan_id ? 'selected' : ''}>${p.name} · ${brl(p.price_cents)}${p.per_professional ? " por barbeiro" : ""}/mês${p.max_professionals ? ` · até ${p.max_professionals} prof.` : ''}</option>`)}</select></div>
         <div class="field"><label for="pm">Meses</label><select class="input" id="pm" name="months">${[1, 2, 3, 6, 12].map((n) => h`<option value="${n}">${n} ${n === 1 ? 'mês' : 'meses'}</option>`)}</select></div>
         <div class="field"><label for="pv">Valor recebido</label><div class="affix pre"><span>R$</span><input class="input" id="pv" name="amount" inputmode="decimal" placeholder="29,90" required></div></div>
         <div class="row-btns"><button class="btn primary sm">Registrar Pix e liberar</button></div>

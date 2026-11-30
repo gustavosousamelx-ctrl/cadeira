@@ -43,7 +43,7 @@ const shot = (o: { src: string; w: number; h: number; alt: string; mob?: { src: 
 
 const launchNotice = h`<p class="launch-note">Teste grátis primeiro. Para assinar, é só chamar no WhatsApp e pagar por Pix.</p>`;
 export function home(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
-  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity); const hasFrom = Number.isFinite(fromPrice);
+  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity); const perPro = o.plans.some((p: any) => p.per_professional); const hasFrom = Number.isFinite(fromPrice);
   const priced = o.plans.some((p) => p.price_cents > 0);
   return shell(`${PLATFORM.name} · agenda, lembretes, caixa e comissão para barbearias`, h`
   <main>
@@ -54,7 +54,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
         <p class="lede">Seu cliente marca e remarca pelo link. Sua equipe envia o lembrete pelo WhatsApp. No balcão, você vê o dia de cada barbeiro, fecha o caixa e já sabe a comissão de cada um.</p>
         ${o.billingOpen === false ? launchNotice : ''}
         <div class="cta"><a class="btn red lg" href="/criar-conta">Criar minha barbearia</a><a class="btn line lg" href="/exemplo">Ver uma barbearia de exemplo</a></div>
-        <ul class="promises">${hasFrom ? h`<li><a href="#precos">A partir de ${brl(fromPrice)}/mês</a></li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
+        <ul class="promises">${hasFrom ? h`<li><a href="#precos">A partir de ${brl(fromPrice)}${perPro ? ' por barbeiro' : ''}/mês</a></li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
       </div>
       <div class="hero-demo" aria-label="Exemplo: o cliente escolhe o horário e recebe o lembrete">
         <figure class="phone">${shot({ src: 'demo-cliente-horario.jpg', w: 780, h: 1688, alt: 'Página de agendamento no celular do cliente, com os horários livres de amanhã', eager: true })}</figure>
@@ -228,9 +228,9 @@ export function privacyPage(user: boolean) {
 function priceCards(plans: any[]) {
   return plans.map((p, i) => h`<article class="price-card ${i === 1 ? 'pick' : ''}">
       <h2>${p.name}</h2>
-      <p class="pc-price">${p.price_cents > 0 ? h`${brl(p.price_cents)}<small>/mês</small>` : h`<span class="muted">Preço em definição</span>`}</p>
+      <p class="pc-price">${p.price_cents > 0 ? h`${brl(p.price_cents)}${p.per_professional ? h`<small>por barbeiro / mês</small>` : h`<small>/mês</small>`}` : h`<span class="muted">Preço em definição</span>`}</p>
       <p class="pc-trial">${p.trial_days} dias de teste</p>
-      <ul><li>${p.max_professionals === 1 ? "1 profissional (só você)" : p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados'}</li>${(p.features as string[]).map((f) => h`<li>${FEATURE[f] ?? f}${SOON.has(f) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
+      <ul><li>${p.per_professional ? 'Paga só pelos barbeiros ativos' : p.max_professionals === 1 ? "1 profissional (só você)" : p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados'}</li>${(p.features as string[]).map((f) => h`<li>${FEATURE[f] ?? f}${SOON.has(f) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
       <a class="btn ${i === 1 ? 'primary' : ''} wide" href="/criar-conta?plano=${p.id}">Testar grátis</a></article>`);
 }
 export function plansPage(plans: any[], user: boolean, billingOpen = true) {
@@ -359,7 +359,7 @@ const LANDING: Record<Exclude<Niche, 'barbearia'>, { kicker: string; h1: string;
 };
 export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
   const L = LANDING[n], w = words(n), signup = `/criar-conta?nicho=${n}`;
-  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity);
+  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity); const perPro = o.plans.some((p: any) => p.per_professional);
   const client = n === 'pet' ? 'O tutor' : 'O cliente';
   return shell(`${PLATFORM.name} · ${L.kicker.toLowerCase()}`, h`
   <main class="niche-page n-${n}">
@@ -370,7 +370,7 @@ export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number
         <p class="lede">${L.lede}</p>
         ${o.billingOpen === false ? launchNotice : ''}
         <div class="cta"><a class="btn red lg" href="${signup}">Criar ${w.minha}</a><a class="btn line lg" href="/planos">Ver preços</a></div>
-        <ul class="promises">${Number.isFinite(fromPrice) ? h`<li>A partir de ${brl(fromPrice)}/mês</li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
+        <ul class="promises">${Number.isFinite(fromPrice) ? h`<li>A partir de ${brl(fromPrice)}${perPro ? ' por barbeiro' : ''}/mês</li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
       </div>
       <section class="nmenu" aria-labelledby="nmenu-h">
         <h2 class="nmenu-h" id="nmenu-h">Serviços que já vêm sugeridos no cadastro</h2>

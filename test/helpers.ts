@@ -45,3 +45,12 @@ export async function firstIds(db: Db, shopId: string) {
     pros: (await q.all('select id, name from professionals order by sort')),
   }));
 }
+
+/** Catálogo antigo (por barbearia, com limite de profissionais), para os testes que conferem o mecanismo de limites
+ *  e troca de plano. O catálogo à venda é por barbeiro, sem limite (migração 025). */
+export async function planosComLimite(db: Db) {
+  await db.system((q) => q.exec(`update plans set per_professional = false, active = true,
+    name = case id when 'essencial' then 'Essencial' when 'profissional' then 'Profissional' when 'gestao' then 'Gestão' else name end,
+    max_professionals = case id when 'essencial' then 2 when 'profissional' then 6 when 'solo' then 1 else null end,
+    price_cents = case id when 'essencial' then 4990 when 'profissional' then 8990 when 'gestao' then 14990 else price_cents end`));
+}

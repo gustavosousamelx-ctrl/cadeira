@@ -76,7 +76,7 @@ describe('endereço da página', () => {
     }
     const page = await H.req('/criar-conta?plano=profissional');
     assert.equal(page.status, 200);
-    assert.match(page.text, /Plano escolhido: <b>Profissional<\/b>/);
+    assert.match(page.text, /Plano escolhido: <b>Intermediário<\/b>/);
     assert.match(page.text, /name="plano" value="profissional"/);
     const invalid = await H.req('/criar-conta?plano=nao-existe');
     assert.doesNotMatch(invalid.text, /Plano escolhido/);

@@ -21,3 +21,19 @@ describe('promessas comerciais e termos', () => {
     assert.match(priv, /6 meses/); assert.match(priv, /12 meses/); assert.doesNotMatch(priv, /processada por um intermediador/);
   });
 });
+
+describe('planos por barbeiro', () => {
+  let E: Awaited<ReturnType<typeof env>>;
+  before(async () => { E = await env(); });
+  after(() => E.db.close());
+  test('Básico 44,90, Intermediário 54,90 e Completo 84,90 por barbeiro; Solo fora da vitrine', async () => {
+    const p = await E.db.system((q) => q.all('select id, name, price_cents, per_professional, active, max_professionals from plans order by sort'));
+    const byId = Object.fromEntries(p.map((x) => [x.id, x]));
+    assert.deepEqual([byId.essencial.name, byId.essencial.price_cents, byId.essencial.per_professional], ['Básico', 4490, true]);
+    assert.deepEqual([byId.profissional.name, byId.profissional.price_cents], ['Intermediário', 5490]);
+    assert.deepEqual([byId.gestao.name, byId.gestao.price_cents], ['Completo', 8490]);
+    assert.equal(byId.solo.active, false);
+    const page = (await E.req('/planos')).text;
+    assert.match(page, /por barbeiro \/ mês/); assert.match(page, /44,90/);
+  });
+});

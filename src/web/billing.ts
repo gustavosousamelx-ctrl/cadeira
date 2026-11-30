@@ -34,8 +34,8 @@ export function billingPage(ctx: Ctx, d: { sub: any; plans: any[]; payments: any
         <button class="btn ${mine ? 'primary' : ''} sm">${st === 'trialing' ? 'Assinar' : 'Reativar'}${mine && st === 'trialing' ? ' este plano' : ''}</button></form>`;
     return h`<article class="plan ${mine ? 'mine' : ''}">
       <header><h3>${p.name}</h3>${mine && st === 'trialing' ? h`<span class="plan-tag soft">Plano do seu teste</span>` : ''}</header>
-      <p class="price">${priced ? h`${brl(p.price_cents)}<small>/mês</small>` : h`<span class="muted">Preço em definição</span>`}</p>
-      <ul>${p.max_professionals === 1 ? h`<li>1 profissional (só você)</li>` : p.max_professionals ? h`<li>Até ${p.max_professionals} profissionais</li>` : h`<li>Profissionais ilimitados</li>`}${(p.features as string[]).map((x) => h`<li>${featureLabel(x)}${SOON.has(x) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
+      <p class="price">${priced ? h`${brl(p.price_cents)}${p.per_professional ? h`<small>por barbeiro / mês</small>` : h`<small>/mês</small>`}` : h`<span class="muted">Preço em definição</span>`}</p>
+      <ul>${p.per_professional ? h`<li>Paga só pelos barbeiros ativos</li>` : p.max_professionals === 1 ? h`<li>1 profissional (só você)</li>` : p.max_professionals ? h`<li>Até ${p.max_professionals} profissionais</li>` : h`<li>Profissionais ilimitados</li>`}${(p.features as string[]).map((x) => h`<li>${featureLabel(x)}${SOON.has(x) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
       <div class="plan-act">${action}</div></article>`;
   };
   return layout(ctx, 'assinatura', 'Assinatura', h`
