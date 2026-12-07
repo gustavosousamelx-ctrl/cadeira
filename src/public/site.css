@@ -408,3 +408,7 @@ section h2{font-size:clamp(34px,4.4vw,54px)}
 /* páginas de nicho: cor de destaque que combina com o ramo (salão, unhas e estética em rosa/lilás) */
 .niche-page.n-salao,.niche-page.n-unhas{--red:#B4235F;--red-hover:#951B4E;--red-on-dark:#FF8DB8}
 .niche-page.n-estetica{--red:#6B3FA0;--red-hover:#583386;--red-on-dark:#C9A6F2}
+/* para quem é cada plano e a conta de exemplo por barbeiro */
+.pc-for{color:var(--ink2);font-size:15px;line-height:1.4}
+.price-example{color:var(--ink2);font-size:16px;max-width:62ch;margin-top:10px}
+.price-example b{color:var(--ink)}

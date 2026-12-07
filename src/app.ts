@@ -195,11 +195,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     try { setSession(c, await login(db, f.email, f.password, ip(c))); return go(c, '/app'); }
     catch (e) { if (e instanceof AppError) return c.html(site.loginPage({ email: f.email, error: e.message }), e.status as any); throw e; }
   });
+  /** Dias de teste mostrados no cadastro: os do plano escolhido, ou os do plano padrão. */
+  const signupTrial = async (planId?: string) => { const ps = await activePlans(db); return (ps.find((p) => p.id === planId) ?? ps.find((p) => p.id === 'profissional') ?? ps[0])?.trial_days ?? 0; };
   app.get('/criar-conta', async (c) => {
     const available = await db.system(q => q.one('select 1 from plans where active limit 1'));
     const plan = await activePlanById(db, c.req.query('plano'));
     const nicho = c.req.query('nicho'); // só pré-seleciona o tipo de negócio; o servidor valida de novo no envio
-    return c.html(site.signupPage({ host: host(c), unavailable: !available, plan, v: isNiche(nicho) ? { niche: nicho } : undefined }), available ? 200 : 503);
+    return c.html(site.signupPage({ trialDays: await signupTrial(plan?.id), host: host(c), unavailable: !available, plan, v: isNiche(nicho) ? { niche: nicho } : undefined }), available ? 200 : 503);
   });
   app.post('/criar-conta', async (c) => {
     const f = await form(c);
@@ -211,7 +213,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       setSession(c, await createSession(db, user.id));
       return go(c, `/app/s/${shop.slug}/comecar`, { ok: 'welcome' });
     } catch (e) {
-      if (e instanceof AppError) return c.html(site.signupPage({ v: { ...f, password: '' }, errors: (e.extra as any) ?? {}, error: e.message, host: host(c), unavailable: e.code === 'signup_paused', plan }), e.status as any);
+      if (e instanceof AppError) return c.html(site.signupPage({ trialDays: await signupTrial(plan?.id), v: { ...f, password: '' }, errors: (e.extra as any) ?? {}, error: e.message, host: host(c), unavailable: e.code === 'signup_paused', plan }), e.status as any);
       throw e;
     }
   });

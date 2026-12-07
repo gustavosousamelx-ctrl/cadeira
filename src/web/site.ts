@@ -50,8 +50,8 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     <section class="hero"><div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="kicker">Sistema para barbearia</p>
-        <h1>Pare de marcar horário pelo WhatsApp.</h1>
-        <p class="lede">Seu cliente marca e remarca pelo link. Sua equipe envia o lembrete pelo WhatsApp. No balcão, você vê o dia de cada barbeiro, fecha o caixa e já sabe a comissão de cada um.</p>
+        <h1>Chega de parar o corte para responder mensagem.</h1>
+        <p class="lede">Seu cliente escolhe o barbeiro e o horário pelo link, sem baixar nada, e remarca sozinho. Na véspera, um toque abre o WhatsApp da barbearia com o lembrete pronto. A partir do plano Intermediário, você também fecha o caixa e já sabe a comissão de cada barbeiro.</p>
         ${o.billingOpen === false ? launchNotice : ''}
         <div class="cta"><a class="btn red lg" href="/criar-conta">Criar minha barbearia</a><a class="btn line lg" href="/exemplo">Ver uma barbearia de exemplo</a></div>
         <ul class="promises">${hasFrom ? h`<li><a href="#precos">A partir de ${brl(fromPrice)}${perPro ? ' por barbeiro' : ''}/mês</a></li>` : ''}<li>${o.trialDays} dias grátis</li><li>Sem cartão para testar</li><li>Sem taxa por agendamento</li></ul>
@@ -80,8 +80,9 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     </div></section>
 
     <section class="prices" id="precos"><div class="wrap">
-      <h2>Preços</h2>
-      <p class="body">Mensalidade fixa, sem taxa por agendamento. Compare o período de teste, os recursos e o limite de profissionais de cada plano.</p>
+      <h2>Você paga por barbeiro. Sem taxa por agendamento.</h2>
+      <p class="body">Escolha pelo que a barbearia precisa: só a agenda e os lembretes, ou também o caixa, a comissão e o financeiro do mês. Todos os planos começam com ${o.trialDays} dias grátis, sem cartão.</p>
+      ${priceExample(o.plans)}
       ${!priced ? h`<p class="price-note"><b>Os preços ainda estão sendo definidos.</b><span>Enquanto isso, você testa por ${o.trialDays} dias sem cartão. Nada é cobrado sem você escolher um plano, e o preço aparece aqui antes.</span></p>` : h`<div class="price-grid home-prices">${priceCards(o.plans)}</div>`}
     </div></section>
 
@@ -129,7 +130,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     <section class="roles"><div class="wrap roles-grid">
       <div>
         <h2>Cada um entra com o próprio acesso.</h2>
-        <p class="body">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. O sistema confere a permissão em cada tela, não só no menu. O caixa e as comissões entram a partir do plano Intermediário, e o financeiro do mês, no Completo.</p>
+        <p class="body">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. Quem não tem permissão não abre a tela, nem digitando o endereço. O caixa e as comissões entram a partir do plano Intermediário, e o financeiro do mês, no Completo.</p>
       </div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="O que cada função vê"><table class="rtable">
         <thead><tr><th scope="col"><span class="sr">Recurso</span></th><th scope="col">Dono</th><th scope="col">Gerente</th><th scope="col">Recepção</th><th scope="col">Barbeiro</th></tr></thead>
@@ -224,24 +225,34 @@ export function privacyPage(user: boolean) {
     <p>Se acontecer um incidente de segurança que possa causar risco ou dano relevante às pessoas, avisamos a Autoridade Nacional de Proteção de Dados (ANPD) e os titulares afetados em até 3 dias úteis, como pede a Resolução CD/ANPD nº 15/2024, e as barbearias afetadas no mesmo prazo.</p>
     <h2>10. Alterações</h2><p>Esta política pode ser atualizada; mudanças relevantes serão avisadas no painel.</p></main>`, { user, desc: 'Política de privacidade.' });
 }
+/** Para quem é cada plano: resume o que cada um libera (migração 026). */
+const PLAN_FOR: Record<string, string> = { essencial: 'Para organizar a agenda e lembrar o cliente.', profissional: 'Para quem tem equipe, caixa e comissão.', gestao: 'Para ver o mês inteiro em números.' };
+/** Conta de exemplo com o preço real do plano do meio: 3 barbeiros × preço. */
+function priceExample(plans: any[]) {
+  const p = plans.filter((x) => x.per_professional && x.price_cents > 0)[1] ?? plans.find((x) => x.per_professional && x.price_cents > 0);
+  return p ? h`<p class="price-example">Exemplo: 3 barbeiros no ${p.name} = 3 × ${brl(p.price_cents)} = <b>${brl(p.price_cents * 3)} por mês</b>. Trabalha sozinho? Paga por um barbeiro só.</p>` : '';
+}
 /** Cards de plano: os mesmos na página inicial e em /planos. */
 function priceCards(plans: any[]) {
   return plans.map((p, i) => h`<article class="price-card ${i === 1 ? 'pick' : ''}">
       <h2>${p.name}</h2>
       <p class="pc-price">${p.price_cents > 0 ? h`${brl(p.price_cents)}${p.per_professional ? h`<small>por barbeiro / mês</small>` : h`<small>/mês</small>`}` : h`<span class="muted">Preço em definição</span>`}</p>
-      <p class="pc-trial">${p.trial_days} dias de teste</p>
+      ${PLAN_FOR[p.id] ? h`<p class="pc-for">${PLAN_FOR[p.id]}</p>` : ''}
+      <p class="pc-trial">${p.trial_days} dias de teste grátis</p>
       <ul><li>${p.per_professional ? 'Paga só pelos barbeiros ativos' : p.max_professionals === 1 ? "1 profissional (só você)" : p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados'}</li>${(p.features as string[]).map((f) => h`<li>${FEATURE[f] ?? f}${SOON.has(f) ? h` <span class="soon">em breve</span>` : ''}</li>`)}</ul>
       <a class="btn ${i === 1 ? 'primary' : ''} wide" href="/criar-conta?plano=${p.id}">Testar grátis</a></article>`);
 }
 export function plansPage(plans: any[], user: boolean, billingOpen = true) {
   const priced = plans.some((p) => p.price_cents > 0);
+  const solo = plans.find((p) => p.per_professional && p.price_cents > 0);
   return shell(`Planos · ${PLATFORM.name}`, h`<main>
-    <section class="wrap plans-head"><h1>Planos</h1><p>Mensalidade fixa, sem taxa por agendamento, sem fidelidade. Todos começam com teste grátis.</p>${billingOpen ? '' : launchNotice}</section>
+    <section class="wrap plans-head"><h1>Você paga por barbeiro, não por agendamento.</h1><p>Mensalidade fixa por barbeiro ativo, sem taxa por agendamento e sem fidelidade. Todos os planos começam com teste grátis, sem cartão.</p>${priceExample(plans)}${billingOpen ? '' : launchNotice}</section>
     <section class="wrap price-grid">${priceCards(plans)}</section>
     <section class="wrap faq"><h2>Perguntas frequentes</h2>
       <details><summary>Preciso de cartão para testar?</summary><p>Não. Você cria a conta, configura e testa. A cobrança só começa quando você escolhe assinar.</p></details>
       <details><summary>Como pago?</summary><p>Por enquanto, por Pix: você testa grátis e, quando quiser assinar, chama a gente no WhatsApp (botão no painel, em Assinatura), paga o plano por Pix e liberamos o mês. Nada é cobrado sem você escolher um plano, e nós nunca pedimos dados de cartão.</p></details>
-      <details><summary>Posso trocar de plano?</summary><p>Sim. Para um plano maior vale na hora; para um menor, a partir da próxima mensalidade.</p></details>
+      ${solo ? h`<details><summary>Trabalho sozinho. Quanto pago?</summary><p>Você paga por um barbeiro só. No ${solo.name}, fica ${brl(solo.price_cents)} por mês.</p></details>
+      ` : ''}<details><summary>Posso trocar de plano?</summary><p>Sim. Para um plano maior vale na hora; para um menor, a partir da próxima mensalidade.</p></details>
       <details><summary>E se eu cancelar?</summary><p>O acesso continua até o fim do período pago. Seus dados ficam guardados caso queira voltar.</p></details>
       <details><summary>O que acontece se a mensalidade atrasar?</summary><p>Você recebe aviso no painel e tem alguns dias de tolerância. Depois disso a página de agendamento sai do ar até o pagamento.</p></details>
     </section>
@@ -301,7 +312,7 @@ export function resetPage(o: { token: string; valid: boolean; error?: string }) 
         <a class="btn primary wide" href="/esqueci">Pedir outro link</a></div>`}</main>`);
 }
 
-export function signupPage(o: { v?: Record<string, string>; errors?: Record<string, string>; error?: string; host: string; unavailable?: boolean; plan?: { id: string; name: string } }) {
+export function signupPage(o: { trialDays?: number; v?: Record<string, string>; errors?: Record<string, string>; error?: string; host: string; unavailable?: boolean; plan?: { id: string; name: string } }) {
   const v = o.v ?? {}, e = o.errors ?? {};
   const err = (k: string) => e[k] ? h`<small class="ferr" id="${k}-err">${e[k]}</small>` : '';
   const inv = (k: string) => e[k] ? h`aria-invalid="true" aria-describedby="${k}-err"` : '';
@@ -309,7 +320,7 @@ export function signupPage(o: { v?: Record<string, string>; errors?: Record<stri
   const niche: Niche = isNiche(v.niche) ? v.niche : 'barbearia', w = words(niche);
   return shell(`Criar conta · ${PLATFORM.name}`, h`<main class="auth"><form method="post" action="/criar-conta" class="auth-card wide-card" novalidate>
     <h1>Criar ${w.minha}</h1>
-    ${o.unavailable ? h`<p class="flash err" role="alert">O cadastro está pausado no momento. Novas contas estão indisponíveis.</p>` : h`<p class="lead">Leva dois minutos. Serviços e horários já vêm sugeridos para você ajustar.</p>`}
+    ${o.unavailable ? h`<p class="flash err" role="alert">O cadastro está pausado no momento. Novas contas estão indisponíveis.</p>` : h`<p class="lead">${o.trialDays ? `${o.trialDays} dias grátis, sem cartão. ` : ''}Leva dois minutos: serviços e horários já vêm sugeridos, você ajusta e publica a página quando estiver do seu jeito.</p>`}
     ${o.plan ? h`<p class="plan-picked">Plano escolhido: <b>${o.plan.name}</b></p>` : ''}
     ${planId ? h`<input type="hidden" name="plano" value="${planId}">` : ''}
     ${flash(undefined, o.error && !Object.keys(e).length ? o.error : undefined)}
