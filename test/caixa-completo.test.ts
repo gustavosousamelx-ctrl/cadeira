@@ -53,7 +53,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     assert.match(page.text, /Sinal/); assert.match(page.text, /Falta receber na comanda: <b>R\$\s?60,00/);
     assert.match(page.text, /Sinal de R\$\s?20,00 \(Pix\)/); // fica no histórico do horário
     const wed = await E.req(`/app/s/kappa/caixa?date=${WED}`, { cookie: A.cookie });
-    assert.match(wed.text, /<h2>Sinais<\/h2>/); assert.match(wed.text, /inclui R\$\s?20,00 de sinais/);
+    assert.match(wed.text, /<h2>Sinais<\/h2>/); assert.match(wed.text, /Inclui R\$\s?20,00 de sinais/);
   });
 
   test('fechamento de sábado: realizado 215, recebido 195, gaveta 100, comissão 74', async () => {
@@ -76,7 +76,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     // D: serviço 60, 40 no cartão + 20 em dinheiro
     assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: bk.D, method1: 'debito', method2: 'dinheiro', amount2: '20' } })), /sale/);
     // E: despesa 15 (precisa dizer o quê) e sangria 50
-    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '15' }, headers: back })), /Diga com o que foi/);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '15' }, headers: back })), /Diga com o que foi o gasto/);
     await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '15', note: 'Água e café' } });
     await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'sangria', amount: '50', note: 'Guardado no cofre' } });
     // um lançamento errado pode ser desfeito antes de fechar
@@ -98,8 +98,8 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
 
     const day = await E.req(`/app/s/kappa/caixa?date=${THU}`, { cookie: A.cookie });
     assert.match(day.text, /Recebido no dia<\/span><b>R\$\s?195,00/);
-    assert.match(day.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?100,00/);
-    assert.match(day.text, /Sangria \(retirada\)/); assert.match(day.text, /Água e café/);
+    assert.match(day.text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?100,00/);
+    assert.match(day.text, /Retirada da gaveta \(guardar ou levar\)/); assert.match(day.text, /Água e café/);
 
     const close = await E.req('/app/s/kappa/caixa/fechar', { cookie: A.cookie, form: { day: THU, counted: '100,00', note: '' } });
     assert.match(flashOf(close), /cash_closed/);
@@ -133,7 +133,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     const r = await E.req(`/app/s/kappa/caixa/sinal/${dep.id}/devolver`, { cookie: A.cookie, form: { bookingId: extra, reason: 'cancelou' } });
     assert.match(flashOf(r), /deposit_void/);
     const day = await E.req('/app/s/kappa/caixa?date=2026-12-04', { cookie: A.cookie });
-    assert.match(day.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?0,00/);
+    assert.match(day.text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?0,00/);
   });
 
   test('sinal de quem faltou fica com a casa e aparece explicado no financeiro', async () => {
@@ -190,7 +190,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     // hoje: Pix −30, gaveta só com o troco
     const today = await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie });
     assert.match(today.text, /Devolução do sinal de 04\/12/);
-    assert.match(today.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?50,00/);
+    assert.match(today.text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?50,00/);
     assert.match(today.text, /Saíram R\$\s?30,00 em devoluções de sinais/);
     // e o sinal não fica mais como "ficou com a casa", nem é descontado numa comanda
     assert.equal((await E.db.tenant(shop.id, (q: any) => q.one(`select coalesce(sum(amount_cents),0)::int v from booking_deposits where booking_id = $1 and status = 'paid'`, [dep.booking_id]))).v, 0);
@@ -228,7 +228,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     const sale = await E.db.tenant(shop.id, (q: any) => q.one('select total_cents, deposit_cents, (select coalesce(sum(amount_cents),0)::int from sale_payments where sale_id = sales.id) paid from sales where booking_id = $1', [k2]));
     assert.deepEqual(sale, { total_cents: 4000, deposit_cents: 4000, paid: 0 });
     // a gaveta de hoje: troco 50 + sinal 40 em dinheiro (os 10 devolvidos saíram)
-    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie })).text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?90,00/);
+    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie })).text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?90,00/);
   });
 });
 

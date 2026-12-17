@@ -254,9 +254,9 @@ export async function depositsOf(db: Db, ctx: Ctx, bookingId: string) {
 /* ---------- gaveta: troco inicial, reforço, despesa e sangria ---------- */
 export const MOVES: Record<string, { label: string; sign: 1 | -1 }> = {
   abertura: { label: 'Troco inicial', sign: 1 },
-  reforco: { label: 'Reforço de troco', sign: 1 },
-  despesa: { label: 'Despesa paga da gaveta', sign: -1 },
-  sangria: { label: 'Sangria (retirada)', sign: -1 },
+  reforco: { label: 'Colocar mais troco', sign: 1 },
+  despesa: { label: 'Gasto pago com dinheiro da gaveta', sign: -1 },
+  sangria: { label: 'Retirada da gaveta (guardar ou levar)', sign: -1 },
 };
 
 export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
@@ -266,7 +266,7 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
   const amount = money(f.amount);
   if (amount <= 0) throw invalid('Informe o valor.');
   const note = String(f.note ?? '').trim().slice(0, 120);
-  if (kind === 'despesa' && note.length < 2) throw invalid('Diga com o que foi a despesa (ex.: material de limpeza).');
+  if (kind === 'despesa' && note.length < 2) throw invalid('Diga com o que foi o gasto (ex.: material de limpeza).');
   const key = formKey(f);
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(clock.now(), ctx.shop.timezone).date;
@@ -275,7 +275,7 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
     const again = key ? await q.one('select id from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
     if (again) return again.id as string;
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado.');
-    if (kind === 'abertura' && await q.one(`select 1 from cash_moves where day = $1 and kind = 'abertura' and status = 'ok'`, [day])) throw invalid('O troco inicial de hoje já foi lançado. Para colocar mais dinheiro, use "Reforço de troco".');
+    if (kind === 'abertura' && await q.one(`select 1 from cash_moves where day = $1 and kind = 'abertura' and status = 'ok'`, [day])) throw invalid('O troco inicial de hoje já foi lançado. Para colocar mais dinheiro, use "Colocar mais troco".');
     const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id, key]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'cash.move','cash',$3,$4)`, [ctx.shop.id, ctx.user.id, m!.id, JSON.stringify({ day, kind, amount_cents: amount })]);
     return m!.id as string;

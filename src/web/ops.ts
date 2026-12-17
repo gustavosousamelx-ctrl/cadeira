@@ -82,7 +82,7 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
       <div><span class="k">Cartão</span><b>${brl(cards)}</b></div>
       <div><span class="k">Comandas</span><b>${d.count}</b></div>
     </div>
-    ${d.drawer.refunds ? h`<p class="hint">Saíram ${brl(d.drawer.refunds)} em devoluções de sinais de outros dias (já descontados do recebido).</p>` : ''}${d.drawer.deposits ? h`<p class="hint">O recebido no dia inclui ${brl(d.drawer.deposits)} de sinais. As comandas do dia somam ${brl(d.realized)} em serviços e produtos.</p>` : ''}
+    ${d.drawer.refunds ? h`<p class="hint">Saíram ${brl(d.drawer.refunds)} em devoluções de sinais de outros dias (já descontados do recebido).</p>` : ''}${d.drawer.deposits ? h`<p class="hint">Inclui ${brl(d.drawer.deposits)} de sinais. Total em serviços e produtos hoje: ${brl(d.realized)}.</p>` : ''}
     ${d.pending.length ? h`<section class="block pend"><div class="block-head"><h2>Atendimentos sem pagamento registrado</h2><span class="muted">${d.pending.length}</span></div>
       <ul class="rows">${d.pending.map((b: any) => h`<li class="row"><span class="t">${t(ctx, b.starts_at).time}</span><span class="who"><b>${b.customer}</b><small>${b.pro_name} · ${brl(b.price_cents)}</small></span><a class="btn sm primary" href="${base}/caixa/comanda?booking=${b.id}">Fechar comanda</a></li>`)}</ul></section>` : ''}
     <section class="block"><div class="block-head"><h2>Vendas</h2>${can(ctx, 'sales.create') ? h`<a class="btn sm" href="${base}/caixa/comanda">${ICON.plus} Venda avulsa</a>` : ''}</div>
@@ -95,11 +95,11 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
     <section class="block drawer"><div class="block-head"><h2>Gaveta (dinheiro físico)</h2></div>
       <dl class="kv flat">
         <dt>Troco inicial</dt><dd>${brl(d.drawer.opening)}</dd>
-        ${d.drawer.reinforce ? h`<dt>Reforço de troco</dt><dd>+ ${brl(d.drawer.reinforce)}</dd>` : ''}
+        ${d.drawer.reinforce ? h`<dt>Mais troco colocado</dt><dd>+ ${brl(d.drawer.reinforce)}</dd>` : ''}
         <dt>Entrou em dinheiro (comandas e sinais)</dt><dd>+ ${brl(d.drawer.cashIn)}</dd>
-        ${d.drawer.expenses ? h`<dt>Despesas pagas da gaveta</dt><dd>− ${brl(d.drawer.expenses)}</dd>` : ''}
-        ${d.drawer.withdrawals ? h`<dt>Sangrias (retiradas)</dt><dd>− ${brl(d.drawer.withdrawals)}</dd>` : ''}
-        <dt><b>Deve ter na gaveta</b></dt><dd><b>${brl(d.drawer.expectedCash)}</b></dd>
+        ${d.drawer.expenses ? h`<dt>Gastos pagos com dinheiro da gaveta</dt><dd>− ${brl(d.drawer.expenses)}</dd>` : ''}
+        ${d.drawer.withdrawals ? h`<dt>Retiradas da gaveta</dt><dd>− ${brl(d.drawer.withdrawals)}</dd>` : ''}
+        <dt><b>Dinheiro que deve ter na gaveta</b></dt><dd><b>${brl(d.drawer.expectedCash)}</b></dd>
       </dl>
       ${d.moves.length ? h`<ul class="rows">${d.moves.map((m: any) => h`<li class="row ${m.status === 'void' ? 'void' : ''}"><span class="t">${t(ctx, m.created_at).time}</span><span class="who"><b>${MOVES[m.kind].label}</b><small>${m.note || ''}${m.status === 'void' ? ' · desfeito' : ''}</small></span><b>${MOVES[m.kind].sign < 0 ? '− ' : '+ '}${brl(m.amount_cents)}</b>
         ${m.status === 'ok' && !d.closing && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento/${m.id}/desfazer"><button class="btn sm ghost" aria-label="Desfazer ${MOVES[m.kind].label}">Desfazer</button></form>` : ''}</li>`)}</ul>` : ''}
@@ -108,7 +108,7 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
         <div class="field"><label for="ma">Valor</label><div class="affix pre"><span>R$</span><input class="input" id="ma" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
         <div class="field"><label for="mn">Observação</label><input class="input" id="mn" name="note" maxlength="120" placeholder="Ex.: água, material de limpeza"></div>
         <div class="row-btns"><button class="btn">Lançar</button></div>
-        <p class="hint span3">Troco inicial: o dinheiro que já estava na gaveta ao abrir. Sangria: dinheiro tirado da gaveta para guardar ou depositar (não é despesa).</p></form>` : ''}
+        <p class="hint span3">Retirada não é gasto: é o dinheiro que sai da gaveta para guardar ou depositar.</p></form>` : ''}
     </section>
     <section class="block close-box"><h2>Fechamento do caixa</h2>
       ${d.closing ? h`<div class="closed-ok"><p><b>Caixa fechado</b> às ${t(ctx, d.closing.closed_at).time}.</p>
