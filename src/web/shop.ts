@@ -1,4 +1,4 @@
-import { BRAND, h, raw, doc, ICON, Safe } from './html.ts';
+import { BRAND, h, raw, doc, ICON, Safe, ASSET_V } from './html.ts';
 import type { Shop } from '../domain/accounts.ts';
 import { resolveTheme, themeVars } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, toLocal, clock, addDays, newToken } from '../lib/core.ts';
@@ -60,6 +60,7 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
   const body = h`
   ${s.is_demo ? h`<div class="demo-note">${words(s.niche).Shop} de demonstração do ${PLATFORM.name}. Os agendamentos feitos aqui são de teste.</div>` : ''}
   <header class="sh-head">
+    <button class="modo-btn" type="button" data-modo-btn hidden aria-label="Mudar para o modo escuro"><svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     <div class="sh-cover ${img.cover ? 'photo' : 'band'}">${img.cover ? h`<img src="/b/${s.slug}/img/capa?v=${img.cover}" alt="" width="1600" height="600" fetchpriority="high">` : ''}</div>
     <div class="wrap sh-id">
       <a class="mono ${img.logo ? 'has-logo' : ''}" href="/b/${s.slug}">${img.logo ? h`<img src="/b/${s.slug}/img/logo?v=${img.logo}" alt="" width="96" height="96">` : h`<span aria-hidden="true">${initials(s.name)}</span>`}<span class="sr">Início da página da ${s.name}</span></a>
@@ -80,7 +81,7 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
   </div>
   <footer class="sh-foot"><div class="wrap"><p class="powered">Agendamento por <a href="/">${PLATFORM.name}</a></p></div></footer>`;
   return doc({ title, body, css: ['shop.css'], scripts: ['forms.js'], fonts: [t.preset.fonts], style: themeVars(s.theme), bodyClass: `t-${t.id}`, desc: s.description || `Agende seu horário na ${s.name}.`,
-    noindex: opts.noindex || s.is_demo, head: opts.url && !opts.noindex ? meta(d, opts.url) : undefined });
+    noindex: opts.noindex || s.is_demo, head: raw(`<meta name="color-scheme" content="light dark"><meta name="darkreader-lock"><script src="/static/modo.js?v=${ASSET_V}"></script>${opts.url && !opts.noindex ? meta(d, opts.url).s : ''}`) });
 }
 
 export function unavailable(shop: Pick<Shop, 'name' | 'niche'>) {

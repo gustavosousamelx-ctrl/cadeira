@@ -251,3 +251,14 @@ label.slot:has(input:focus-visible){outline:2px solid var(--accent);outline-offs
 .item.incl{opacity:.5}
 .item.incl .ds::after{content:" · já vem no serviço escolhido";font-weight:600}
 .menu-form .bar .hint b{color:var(--ink)}
+
+/* Modo claro/escuro: claro por padrão; o botão sol/lua troca e salva no aparelho */
+.sh-head{position:relative}
+.modo-btn{position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:50%;border:1px solid rgba(0,0,0,.12);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.modo-btn svg{width:20px;height:20px}
+.modo-btn .lua{display:block}.modo-btn .sol{display:none}
+html[data-modo="escuro"] .modo-btn .lua{display:none}
+html[data-modo="escuro"] .modo-btn .sol{display:block}
+.modo-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+html[data-modo="escuro"] body{--bg:#151311 !important;--surface:#201D1A !important;--ink:#F4EFE7 !important;--muted:#ABA398 !important;--line:#38332D !important;color-scheme:dark !important}
+html[data-modo="escuro"] .modo-btn{border-color:rgba(255,255,255,.18)}
