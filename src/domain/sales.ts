@@ -211,9 +211,10 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string) 
     const day = toLocal(new Date(d.paid_at), ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
     if (await dayClosed(q, day)) throw invalid('O caixa do dia em que o sinal entrou já foi fechado. Lance a devolução como despesa no caixa de hoje.');
+    // trava o horário como a comanda faz: devolver o sinal e fechar a comanda ao mesmo tempo não podem passar os dois
+    const b = await q.one('select status from bookings where id = $1 for update', [d.booking_id]);
     if (await q.one(`select 1 from sales where booking_id = $1 and status = 'paid'`, [d.booking_id])) throw invalid('A comanda deste horário já foi fechada com o sinal. Estorne a comanda antes.');
     await q.exec(`update booking_deposits set status = 'void', void_reason = $2 where id = $1`, [id, (reason || 'Devolvido').slice(0, 140)]);
-    const b = await q.one('select status from bookings where id = $1', [d.booking_id]);
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `Sinal de ${fmt(d.amount_cents)} devolvido`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, reason: (reason || '').slice(0, 140) })]);
   });

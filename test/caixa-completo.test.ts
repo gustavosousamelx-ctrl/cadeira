@@ -144,6 +144,19 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     const fin = await E.req('/app/s/kappa/financeiro?mes=2026-12', { cookie: A.cookie });
     assert.match(fin.text, /Inclui R\$\s?15,00 de sinais de horários cancelados ou faltas/);
   });
+
+  test('devolver o sinal e fechar a comanda ao mesmo tempo: o sinal nunca é descontado depois de devolvido', async () => {
+    clock.now = () => T('2026-12-04', '16:00');
+    const nb = (await createBooking(E.db, shop, { serviceIds: [svc.corte], professionalId: pro, startsAt: T('2026-12-04', '16:15').toISOString(), name: 'Cliente H', phone: '11900000008' }, { kind: 'staff', ctx })).booking.id;
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: nb, amount: '20', method: 'pix' } });
+    const dep = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [nb]));
+    await Promise.all([
+      E.req(`/app/s/kappa/caixa/sinal/${dep.id}/devolver`, { cookie: A.cookie, form: { bookingId: nb, reason: 'desistiu' }, headers: back }),
+      E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: nb, method1: 'dinheiro' }, headers: back }),
+    ]);
+    const r = await E.db.tenant(shop.id, (q: any) => q.one(`select (select status from booking_deposits where id = $1) dep, (select deposit_cents from sales where booking_id = $2 and status = 'paid') used`, [dep.id, nb]));
+    if (r.used) assert.equal(r.dep, 'paid', 'sinal descontado na comanda não pode estar devolvido');
+  });
 });
 
 describe('mapa do site para o Google', () => {
