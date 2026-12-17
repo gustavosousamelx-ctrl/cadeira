@@ -27,7 +27,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
   return layout(ctx, 'caixa', b ? 'Fechar comanda' : 'Venda avulsa', h`
     ${b?.paid_at ? h`<div class="flash ok">A comanda deste atendimento já foi fechada. ${can(ctx, 'cash.view') ? h`<a href="${base}/caixa?date=${t(ctx, b.paid_at).date}">Ver no caixa</a>` : ''}</div>` : ''}
     ${d.closed ? h`<p class="flash" role="status">O caixa de hoje está fechado.</p>` : ''}
-    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">${b ? h`<input type="hidden" name="expectedDeposit" value="${deposit}">` : ''}
+    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">${b ? h`<input type="hidden" name="expectedDeposit" value="${deposit}">` : ''}<input type="hidden" name="day" value="${toLocal(clock.now(), ctx.shop.timezone).date}">
       <input type="hidden" name="bookingId" value="${b?.id ?? ''}">
       ${b ? '' : h`<input type="hidden" name="requestKey" value="${randomUUID()}">`}
       <div class="co-main">
@@ -39,7 +39,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
         <section class="block"><h2>Itens</h2>
           ${b ? h`<ul class="co-items">${b.items.map((i: any) => h`<li><span>${i.name}</span><b>${brl(i.price_cents)}</b></li>`)}</ul>` : ''}
           <fieldset class="field"><legend>${b ? 'Adicionar serviço' : 'Serviços'}</legend>
-            <div class="pick">${d.services.map((s) => h`<label><input type="checkbox" name="svc" value="${s.id}" data-price="${s.price_cents}"><span>${s.name}<small>${brl(s.price_cents)}</small></span></label>`)}</div></fieldset>
+            <div class="pick">${d.services.map((s) => h`<label><input type="checkbox" name="svc" value="${s.id}" data-price="${s.price_cents}"><input type="hidden" name="svcPrice" value="${s.id}:${s.price_cents}"><span>${s.name}<small>${brl(s.price_cents)}</small></span></label>`)}</div></fieldset>
           <fieldset class="field"><legend>Produtos e outros</legend>
             ${[0, 1].map((i) => h`<div class="prod"><label class="sr" for="pn${i}">Produto</label><input class="input" id="pn${i}" name="productName" placeholder="Ex.: ${words(ctx.shop.niche).ph.product}" maxlength="80"><div class="affix pre"><span>R$</span><label class="sr" for="pp${i}">Preço</label><input class="input" id="pp${i}" name="productPrice" inputmode="decimal" placeholder="0,00" data-money></div></div>`)}
             <p class="hint">Produtos não geram comissão.</p></fieldset>
@@ -159,7 +159,7 @@ export function reportPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
         ${commissionsOn ? (r.byPro.length ? h`${commissionExplainer(r.byPro[0], base, w)}<table class="mini comm"><thead><tr><th>Profissional</th><th class="r">Atendeu em serviços</th><th class="r">Para ele</th><th class="r">Para ${w.a}</th></tr></thead><tbody>${r.byPro.map((p: any) => h`<tr><td><b>${p.name}</b><small class="muted">${effPct(p)}% · ${p.count} ${p.count === 1 ? 'comanda' : 'comandas'}</small></td><td class="r">${brl(p.services)}</td><td class="r"><b>${brl(p.commission)}</b></td><td class="r muted">${brl(p.services - p.commission)}</td></tr>`)}</tbody></table>` : h`<p class="empty">Sem comandas no mês. A comissão aparece aqui quando um atendimento é cobrado no caixa.</p>`)
           : h`<div class="upsell"><p>O cálculo automático de comissões faz parte do plano Profissional.</p>${can(ctx, 'billing.manage') ? h`<a class="btn sm" href="${base}/assinatura">Ver planos</a>` : ''}</div>`}
       </section>
-      <section class="block"><h2>Formas de pagamento</h2>${r.pays.length ? h`<ul class="barlist">${r.pays.map((p: any) => h`<li><span>${METHODS[p.method]}</span><i style="--w:${Math.round((p.v / Math.max(1, r.revenue)) * 100)}%"></i><b>${brl(p.v)}</b></li>`)}</ul>` : h`<p class="empty">—</p>`}${r.kept ? h`<p class="hint">Inclui ${brl(r.kept)} de sinais de horários cancelados ou faltas que ficaram com a casa (não entram no faturamento de serviços nem na comissão).</p>` : ''}
+      <section class="block"><h2>Formas de pagamento</h2>${r.pays.length ? h`<ul class="barlist">${r.pays.map((p: any) => h`<li><span>${METHODS[p.method]}</span><i style="--w:${Math.max(0, Math.round((p.v / Math.max(1, ...r.pays.map((x: any) => Math.abs(x.v)))) * 100))}%"></i><b>${brl(p.v)}</b></li>`)}</ul>` : h`<p class="empty">—</p>`}${r.kept ? h`<p class="hint">Inclui ${brl(r.kept)} de sinais de horários cancelados ou faltas que ficaram com a casa (não entram no faturamento de serviços nem na comissão).</p>` : ''}
         <h2 class="mt">Mais vendidos</h2>${r.bySvc.length ? h`<ul class="barlist">${r.bySvc.slice(0, 8).map((s: any) => h`<li><span>${s.name} <small class="muted">×${s.n}</small></span><i style="--w:${Math.round((s.v / Math.max(1, r.bySvc[0].v)) * 100)}%"></i><b>${brl(s.v)}</b></li>`)}</ul>` : h`<p class="empty">—</p>`}
       </section>
     </div>`, f);

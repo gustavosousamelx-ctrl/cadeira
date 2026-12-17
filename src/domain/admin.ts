@@ -132,11 +132,13 @@ export async function setTemporaryPassword(db: Db, admin: User, shopId: string, 
 
 /* ---------- acesso manual (pagamento por Pix fora do sistema) ---------- */
 const activePros = (db: Db, shopId: string) => db.tenant(shopId, (t) => t.one('select count(*)::int n from professionals where active')).then((r) => r!.n as number);
-const addMonths = (d: Date, n: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + n); return x; };
+/** Soma meses sem pular mês: 31/01 + 1 mês = 28 (ou 29)/02, não 03/03. */
+const addMonths = (d: Date, n: number) => { const x = new Date(d); const day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate(); x.setUTCDate(Math.min(day, last)); return x; };
 const pixSchema = z.object({
   plan: z.string().trim().min(1).max(40),
   months: z.coerce.number().int().min(1).max(12),
   amount: z.string().trim().transform(parseMoney).pipe(z.number().int().min(1, 'Informe o valor recebido.').max(10_000_000)),
+  requestKey: z.string().uuid().optional().catch(undefined),
 });
 
 /** Pix recebido: ativa o plano e soma os meses a partir do fim do período pago (ou de hoje), registrando o pagamento. */
@@ -145,13 +147,16 @@ export async function registerPixPayment(db: Db, admin: User, shopId: string, ra
   if (!z.string().uuid().safeParse(shopId).success) throw notFound();
   const p = pixSchema.safeParse(raw);
   if (!p.success) throw invalid(p.error.issues[0].message);
-  const { plan: planId, months, amount } = p.data;
+  const { plan: planId, months, amount, requestKey } = p.data;
   const pros = await activePros(db, shopId);
   return db.system(async (q) => {
     const plan = await q.one('select id, name, price_cents, max_professionals from plans where id = $1', [planId]);
     if (!plan) throw invalid('Plano não encontrado.');
     const s = await q.one('select * from saas_subscriptions where shop_id = $1 for update', [shopId]);
     if (!s) throw notFound();
+    // mesmo formulário enviado de novo: não libera outro período
+    const again = requestKey ? await q.one('select period_end from saas_payments where shop_id = $1 and request_key = $2', [shopId, requestKey]) : null;
+    if (again) return { plan: plan.name as string, until: new Date(again.period_end) };
     if (plan.max_professionals && pros > plan.max_professionals) throw invalid(`Esse negócio tem ${pros} profissionais ativos e o plano ${plan.name} permite ${plan.max_professionals}. Escolha um plano maior ou desative profissionais antes.`);
     const now = clock.now();
     const paidEnd = s.current_period_end && new Date(s.current_period_end) > now ? new Date(s.current_period_end) : now;
@@ -160,8 +165,8 @@ export async function registerPixPayment(db: Db, admin: User, shopId: string, ra
     await q.exec(`update saas_subscriptions set status = 'active', plan_id = $2, price_cents = $3, current_period_end = $4, grace_until = null,
       cancel_at_period_end = false, pending_plan_id = null, canceled_at = null, provider = coalesce(provider, 'pix_manual'), updated_at = now() where id = $1`,
       [s.id, plan.id, Math.round(amount / months), end]);
-    await q.exec(`insert into saas_payments (subscription_id, shop_id, plan_id, kind, amount_cents, period_start, period_end, due_at, status, provider, paid_at)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,'confirmed','pix_manual',$8)`, [s.id, shopId, plan.id, first ? 'first' : 'renewal', amount, paidEnd, end, now]);
+    await q.exec(`insert into saas_payments (subscription_id, shop_id, plan_id, kind, amount_cents, period_start, period_end, due_at, status, provider, paid_at, request_key)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,'confirmed','pix_manual',$8,$9)`, [s.id, shopId, plan.id, first ? 'first' : 'renewal', amount, paidEnd, end, now, requestKey ?? null]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, meta) values ($1,$2,'admin.pix_registered','subscription',$3)`,
       [shopId, admin.id, JSON.stringify({ plan: plan.id, months, amount_cents: amount, until: end.toISOString() })]);
     return { plan: plan.name as string, until: end };

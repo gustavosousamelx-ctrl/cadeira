@@ -230,6 +230,42 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     // a gaveta de hoje: troco 50 + sinal 40 em dinheiro (os 10 devolvidos saíram)
     assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie })).text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?90,00/);
   });
+
+  test('2ª revisão do ChatGPT: devolução reenviada, dia anterior aberto, chave reaproveitada, preço e dia da comanda', async () => {
+    clock.now = () => T('2026-12-07', '09:00');
+    const mk = async (date: string, at: string, name: string, phone: string) => (await createBooking(E.db, shop, { serviceIds: [svc.combo], professionalId: pro, startsAt: T(date, at).toISOString(), name, phone }, { kind: 'staff', ctx })).booking.id;
+    // segunda: sinal de 50 em dinheiro; o caixa de segunda fica ABERTO (esqueceram de fechar)
+    const m = await mk('2026-12-08', '10:00', 'Cliente M', '11900000012');
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: m, amount: '50', method: 'dinheiro' } });
+    const dm = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [m]));
+    // terça: devolve 10, e o formulário é enviado duas vezes
+    clock.now = () => T('2026-12-08', '09:00');
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'abertura', amount: '100' } });
+    const key = '6f1c2a40-0000-4000-8000-000000000010';
+    for (let i = 0; i < 2; i++) await E.req(`/app/s/kappa/caixa/sinal/${dm.id}/devolver`, { cookie: A.cookie, form: { bookingId: m, amount: '10', reason: 'desconto', requestKey: key, expected: '5000' }, headers: back });
+    const rows = await E.db.tenant(shop.id, (q: any) => q.all('select status, amount_cents from booking_deposits where booking_id = $1 order by amount_cents desc', [m]));
+    assert.deepEqual(rows.map((r: any) => r.status + ':' + r.amount_cents), ['paid:4000', 'refunded:1000'], 'devolveu uma vez só, e como devolução de outro dia');
+    // tela antiga (ainda mostrando 50) não devolve de novo
+    assert.match(flashOf(await E.req(`/app/s/kappa/caixa/sinal/${dm.id}/devolver`, { cookie: A.cookie, form: { bookingId: m, amount: '10', expected: '5000' }, headers: back })), /sinal mudou/);
+    // segunda continua com os 50; terça: 100 de troco − 10 devolvidos
+    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-07', { cookie: A.cookie })).text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?50,00/);
+    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-08', { cookie: A.cookie })).text, /Dinheiro que deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?90,00/);
+    // chave de um lançamento usada para outro: avisa em vez de dizer que deu certo
+    const k3 = '6f1c2a40-0000-4000-8000-000000000011';
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'reforco', amount: '20', requestKey: k3 } });
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'sangria', amount: '20', requestKey: k3 }, headers: back })), /Atualize a página/);
+    // comanda: preço mudou com a tela aberta, ou o dia virou
+    clock.now = () => T('2026-12-08', '14:50');
+    const n = await mk('2026-12-08', '15:00', 'Cliente N', '11900000013');
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: n, svc: svc.corte, svcPrice: `${svc.corte}:4500`, method1: 'pix' }, headers: back })), /preço de .* mudou/);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: n, method1: 'pix', day: '2026-12-07' }, headers: back })), /O dia virou/);
+    const form = (await E.req(`/app/s/kappa/caixa/comanda?booking=${n}`, { cookie: A.cookie })).text;
+    assert.match(form, /name="day" value="2026-12-08"/); assert.match(form, new RegExp(`name="svcPrice" value="${svc.corte}:5000"`));
+    // horário cancelado com sinal: não mostra "falta receber"
+    await E.req(`/app/s/kappa/reserva/${m}/status`, { cookie: A.cookie, form: { to: 'cancelled', note: 'imprevisto' } });
+    const pg = (await E.req(`/app/s/kappa/reserva/${m}`, { cookie: A.cookie })).text;
+    assert.doesNotMatch(pg, /Falta receber/); assert.match(pg, /O horário não aconteceu/);
+  });
 });
 
 describe('mapa do site para o Google', () => {

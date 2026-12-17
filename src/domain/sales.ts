@@ -53,6 +53,7 @@ async function depositOf(q: Q, bookingId: string): Promise<number> {
 const fmt = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 /** Chave do formulário (campo oculto requestKey): o mesmo envio repetido não lança duas vezes. */
 const formKey = (f: Record<string, any>) => { const k = String(f.requestKey ?? ''); return UUID.test(k) ? k : null; };
+const STALE = 'Esta tela já foi usada para outro lançamento. Atualize a página e lance de novo.';
 const dayClosed = async (q: Q, day: string) => !!await q.one('select 1 from cash_closings where day = $1', [day]);
 
 export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
@@ -82,6 +83,7 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
       const previous = await previousSale();
       if (previous) return previous.id as string;
     }
+    if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a comanda estava aberta. Confira e receba de novo.');
     if (await q.one('select 1 from cash_closings where day = $1', [day])) throw invalid('O caixa deste dia já foi fechado.');
     let booking: any = null, proId: string | null = null, customerId: string | null = null;
     const items: { kind: 'service' | 'product'; service_id: string | null; name: string; unit: number; pro: string | null }[] = [];
@@ -107,6 +109,9 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
     if (extraServices.length) {
       const services = await q.all('select id, name, price_cents from services where id = any($1::uuid[]) and active order by sort, name, id', [extraServices]);
       if (services.length !== extraServices.length) throw invalid('Um serviço selecionado não está mais disponível. Revise a comanda.');
+      // preço que estava na tela (svcPrice = "id:centavos"): se mudou nesse meio tempo, pede para conferir
+      const shown = new Map(arr(f.svcPrice).map((x: any) => String(x).split(':') as [string, string]));
+      for (const s of services) if (shown.has(s.id) && Number(shown.get(s.id)) !== s.price_cents) throw invalid(`O preço de ${s.name} mudou para ${fmt(s.price_cents)} enquanto a comanda estava aberta. Confira e receba de novo.`);
       for (const s of services) items.push({ kind: 'service', service_id: s.id, name: s.name, unit: s.price_cents, pro: proId });
     }
     for (const p of products) items.push({ kind: 'product', service_id: null, name: p.name, unit: p.price, pro: proId });
@@ -192,8 +197,8 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
     if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Registre o sinal de novo.');
-    const again = key ? await q.one('select id from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
-    if (again) return again.id as string;
+    const again = key ? await q.one('select id, booking_id, amount_cents, method from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) { if (again.booking_id !== bookingId || again.amount_cents !== amount || again.method !== method) throw invalid(STALE); return again.id as string; }
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado. Registre o sinal amanhã.');
     const b = await q.one('select id, status, professional_id, price_cents from bookings where id = $1 for update', [bookingId]);
     if (!b || (!can(ctx, 'agenda.all') && b.professional_id !== ctx.professionalId)) throw notFound('Atendimento não encontrado.');
@@ -213,35 +218,41 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
  * Caixa daquele dia já fechado: o sinal continua lá e a devolução sai no caixa de hoje, pela mesma forma
  * de pagamento (Pix devolvido não mexe na gaveta; dinheiro devolvido sai da gaveta).
  */
-export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string, partial?: unknown) {
+export async function voidDeposit(db: Db, ctx: Ctx, id: string, f: Record<string, any> = {}) {
+  const reason = String(f.reason ?? ''), partial = f.amount, key = formKey(f);
   must(ctx, 'sales.void');
   if (!UUID.test(id)) throw notFound();
   await db.tenant(ctx.shop.id, async (q) => {
     const d = await q.one('select id, booking_id, status, paid_at, amount_cents, method from booking_deposits where id = $1 for update', [id]);
     if (!d) throw notFound('Sinal não encontrado.');
+    // reenvio do mesmo formulário de devolução: já foi feito
+    if (key && await q.one('select 1 from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key])) return;
     if (d.status !== 'paid') throw invalid('Este sinal já foi devolvido.');
     const now = clock.now();
     const day = toLocal(new Date(d.paid_at), ctx.shop.timezone).date, today = toLocal(now, ctx.shop.timezone).date;
     for (const x of [...new Set([day, today])].sort()) await lockCashDay(q, ctx.shop.id, x);
-    const late = await dayClosed(q, day);
-    if (late && await dayClosed(q, today)) throw invalid('O caixa de hoje já foi fechado. Devolva o sinal amanhã.');
+    if (f.expected !== undefined && String(f.expected) !== '' && Number(f.expected) !== d.amount_cents) throw invalid(`Este sinal mudou enquanto a tela estava aberta (agora: ${fmt(d.amount_cents)}). Confira antes de devolver.`);
+    // no mesmo dia em que entrou, a devolução anula o sinal; em outro dia, ele continua naquele dia e a devolução sai hoje
+    // (mesmo que o caixa daquele dia ainda esteja aberto: o dia que já passou não muda)
+    const late = day !== today;
     // trava o horário como a comanda faz: devolver o sinal e fechar a comanda ao mesmo tempo não podem passar os dois
     const b = await q.one('select status from bookings where id = $1 for update', [d.booking_id]);
     if (await q.one(`select 1 from sales where booking_id = $1 and status = 'paid'`, [d.booking_id])) throw invalid('A comanda deste horário já foi fechada com o sinal. Estorne a comanda antes.');
+    if (await dayClosed(q, today)) throw invalid('O caixa de hoje já foi fechado. Devolva o sinal amanhã.');
     const part = partial === undefined || String(partial).trim() === '' ? d.amount_cents : money(partial);
     if (part <= 0 || part > d.amount_cents) throw invalid(`Informe quanto devolver (até ${fmt(d.amount_cents)}).`);
     const why = (reason || 'Devolvido').slice(0, 140);
     if (part === d.amount_cents) {
-      await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4 where id = $1`, [id, why, late ? 'refunded' : 'void', late ? now : null]);
+      await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4, request_key = coalesce(request_key, $5) where id = $1`, [id, why, late ? 'refunded' : 'void', late ? now : null, key]);
     } else {
       // devolução de parte: o sinal se divide em duas linhas com o mesmo dia e forma; a parte devolvida
       // segue a mesma regra da devolução inteira, então o total do dia em que o sinal entrou não muda
       await q.exec('update booking_deposits set amount_cents = amount_cents - $2 where id = $1', [id, part]);
-      await q.exec(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, status, void_reason, refunded_at, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [ctx.shop.id, d.booking_id, d.method, part, d.paid_at, late ? 'refunded' : 'void', why, late ? now : null, ctx.user.id]);
+      await q.exec(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, status, void_reason, refunded_at, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [ctx.shop.id, d.booking_id, d.method, part, d.paid_at, late ? 'refunded' : 'void', why, late ? now : null, ctx.user.id, key]);
     }
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `${part === d.amount_cents ? 'Sinal' : 'Parte do sinal:'} ${fmt(part)} devolvido`]);
-    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, reason: (reason || '').slice(0, 140) })]);
+    await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, amount_cents: part, late, reason: (reason || '').slice(0, 140) })]);
   });
 }
 
@@ -272,8 +283,8 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
     const day = toLocal(clock.now(), ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
     if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Confira se o lançamento é de hoje e lance de novo.');
-    const again = key ? await q.one('select id from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
-    if (again) return again.id as string;
+    const again = key ? await q.one('select id, kind, amount_cents from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) { if (again.kind !== kind || again.amount_cents !== amount) throw invalid(STALE); return again.id as string; }
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado.');
     if (kind === 'abertura' && await q.one(`select 1 from cash_moves where day = $1 and kind = 'abertura' and status = 'ok'`, [day])) throw invalid('O troco inicial de hoje já foi lançado. Para colocar mais dinheiro, use "Colocar mais troco".');
     const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id, key]);
