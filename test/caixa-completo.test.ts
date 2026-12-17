@@ -267,6 +267,12 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     await E.req(`/app/s/kappa/reserva/${m}/status`, { cookie: A.cookie, form: { to: 'cancelled', note: 'imprevisto' } });
     const pg = (await E.req(`/app/s/kappa/reserva/${m}`, { cookie: A.cookie })).text;
     assert.doesNotMatch(pg, /Falta receber/); assert.match(pg, /O horário não aconteceu/);
+    // comanda avulsa: o mesmo envio duas vezes vale uma; o formulário reaproveitado com outro valor avisa
+    const k4 = '6f1c2a40-0000-4000-8000-000000000012';
+    const walk = { professionalId: pro, productName: ['Pomada', ''], productPrice: ['30', ''], method1: 'pix', requestKey: k4 };
+    for (let i = 0; i < 2; i++) assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: walk })), /sale/);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { ...walk, productPrice: ['45', ''] }, headers: back })), /Atualize a página/);
+    assert.equal((await E.db.tenant(shop.id, (q: any) => q.one('select count(*)::int c from sales where request_key = $1', [k4]))).c, 1);
   });
 });
 

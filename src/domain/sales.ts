@@ -78,13 +78,13 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
-    const previousSale = () => q.one('select id from sales where created_by = $1 and request_key = $2', [ctx.user.id, requestKey]);
-    if (requestKey) {
-      const previous = await previousSale();
-      if (previous) return previous.id as string;
+    const previousSale = () => q.one('select id, total_cents, discount_cents from sales where created_by = $1 and request_key = $2', [ctx.user.id, requestKey]);
+    // mesmo formulário enviado de novo: confirma a venda que já entrou, se for a mesma (conferido abaixo, com o total)
+    const previous = requestKey ? await previousSale() : null;
+    if (!previous) {
+      if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a comanda estava aberta. Confira e receba de novo.');
+      if (await q.one('select 1 from cash_closings where day = $1', [day])) throw invalid('O caixa deste dia já foi fechado.');
     }
-    if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a comanda estava aberta. Confira e receba de novo.');
-    if (await q.one('select 1 from cash_closings where day = $1', [day])) throw invalid('O caixa deste dia já foi fechado.');
     let booking: any = null, proId: string | null = null, customerId: string | null = null;
     const items: { kind: 'service' | 'product'; service_id: string | null; name: string; unit: number; pro: string | null }[] = [];
     if (bookingId) {
@@ -139,6 +139,10 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
     const cash = payments.find(p => p.method === 'dinheiro');
     if (cash && String(f.cashReceived ?? '').trim() && money(f.cashReceived) < cash.amount) throw invalid('O dinheiro recebido é menor que a parte em dinheiro da comanda.');
     const pct = new Map((await q.all('select id, commission_pct::float pct from professionals where id = any($1::uuid[])', [[...new Set(items.map((i) => i.pro).filter(Boolean))]])).map((r) => [r.id, r.pct as number]));
+    if (previous) {
+      if (previous.total_cents !== total || previous.discount_cents !== discount) throw invalid(STALE);
+      return previous.id as string;
+    }
     const sale = await q.one(`insert into sales (shop_id, booking_id, customer_id, status, subtotal_cents, discount_cents, total_cents, paid_at, created_by, request_key, deposit_cents)
       values ($1,$2,$3,'paid',$4,$5,$6,$7,$8,$9,$10) on conflict (shop_id,created_by,request_key) do nothing returning id`,
       [ctx.shop.id, booking?.id ?? null, customerId, subtotal, discount, total, now, ctx.user.id, requestKey, deposit]);
