@@ -354,6 +354,8 @@ export async function monthReport(db: Db, ctx: Ctx, month: string, onlyPro?: str
     const pays = onlyPro ? [] : await q.all(`select method, sum(v)::int v from (
         select m.method, m.amount_cents v from sale_payments m join sales s on s.id = m.sale_id where s.status = 'paid' and s.paid_at >= $1 and s.paid_at < $2
         union all select method, amount_cents from booking_deposits where status = 'paid' and paid_at >= $1 and paid_at < $2) x group by 1 order by 2 desc`, [a, b]);
+    // sinais que ficaram com a casa: horário cancelado ou falta, sem devolução (entram no recebido, não no faturamento de serviços)
+    const kept = onlyPro ? 0 : (await q.one(`select coalesce(sum(d.amount_cents),0)::int v from booking_deposits d join bookings bo on bo.id = d.booking_id where d.status = 'paid' and d.paid_at >= $1 and d.paid_at < $2 and bo.status in ('cancelled','no_show')`, [a, b]))!.v;
     const bk = await q.one(`select count(*) filter (where status = 'completed')::int done, count(*) filter (where status = 'no_show')::int noshow from bookings where starts_at >= $1 and starts_at < $2 ${onlyPro ? 'and professional_id = $3' : ''}`, P);
     const revenue = items.reduce((s, i) => s + i.total_cents, 0);
     const salesN = new Set(items.map((i) => i.sale_id)).size;
@@ -363,7 +365,7 @@ export async function monthReport(db: Db, ctx: Ctx, month: string, onlyPro?: str
     const days: { day: string; v: number }[] = [];
     for (let d = first; d < next; d = addDays(d, 1)) days.push({ day: d, v: 0 });
     for (const i of items) { const d = toLocal(new Date(i.paid_at), ctx.shop.timezone).date; const x = days.find((z) => z.day === d); if (x) x.v += i.total_cents; }
-    return { month, revenue, salesN, ticket: salesN ? Math.round(revenue / salesN) : 0, pays, byPro, bySvc: [...bySvc.entries()].map(([name, x]) => ({ name, ...x })).sort((p, q2) => q2.v - p.v), days, done: bk!.done, noshow: bk!.noshow, commissionTotal: items.reduce((s, i) => s + i.commission_cents, 0) };
+    return { month, revenue, salesN, ticket: salesN ? Math.round(revenue / salesN) : 0, pays, byPro, bySvc: [...bySvc.entries()].map(([name, x]) => ({ name, ...x })).sort((p, q2) => q2.v - p.v), days, kept, done: bk!.done, noshow: bk!.noshow, commissionTotal: items.reduce((s, i) => s + i.commission_cents, 0) };
   });
 }
 export { AppError };

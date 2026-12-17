@@ -135,6 +135,15 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     const day = await E.req('/app/s/kappa/caixa?date=2026-12-04', { cookie: A.cookie });
     assert.match(day.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?0,00/);
   });
+
+  test('sinal de quem faltou fica com a casa e aparece explicado no financeiro', async () => {
+    const nb = (await createBooking(E.db, shop, { serviceIds: [svc.corte], professionalId: pro, startsAt: localToUtc('2026-12-04', 900, 'America/Sao_Paulo').toISOString(), name: 'Cliente G', phone: '11900000007' }, { kind: 'staff', ctx })).booking.id;
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: nb, amount: '15', method: 'pix' } });
+    clock.now = () => T('2026-12-04', '16:00');
+    await E.req(`/app/s/kappa/reserva/${nb}/status`, { cookie: A.cookie, form: { to: 'no_show' } });
+    const fin = await E.req('/app/s/kappa/financeiro?mes=2026-12', { cookie: A.cookie });
+    assert.match(fin.text, /Inclui R\$\s?15,00 de sinais de horários cancelados ou faltas/);
+  });
 });
 
 describe('mapa do site para o Google', () => {
