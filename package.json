@@ -11,6 +11,7 @@
     "dev": "node --watch src/server.ts",
     "start": "node src/server.ts",
     "make-admin": "node scripts/make-admin.ts",
+    "nova-senha": "node scripts/nova-senha.ts",
     "restore": "node scripts/restore.ts",
     "telas": "node scripts/telas.ts",
     "typecheck": "tsc --noEmit",
