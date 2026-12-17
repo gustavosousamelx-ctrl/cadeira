@@ -488,29 +488,23 @@ const FEATURE_SHORT: Record<string, string> = { agenda: 'Agenda de cada barbeiro
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export function homePage(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
   const priced = o.plans.filter((p) => p.price_cents > 0);
-  let prev: Set<string> = new Set();
-  let prevName = '';
-  const items = o.plans.map((p, i) => {
+  const cards = o.plans.map((p, i) => {
     const feats = (p.features as string[]).filter((f) => !SOON.has(f));
-    const novos = feats.filter((f) => !prev.has(f));
-    const head = prevName ? `<li class="plan-plus">Tudo do ${esc(prevName)}, mais:</li>` : '';
-    const list = `<ul class="plan-feats">${head}${novos.map((f) => `<li>${esc(FEATURE_SHORT[f] ?? FEATURE[f] ?? f)}</li>`).join('')}</ul>`;
-    prev = new Set(feats); prevName = p.name;
-    return `<li${i === 1 ? ' class="featured"' : ''}>
-              <a class="plan-line" href="/criar-conta?plano=${esc(p.id)}">
-                <h3 class="plan-name">${esc(p.name)}</h3>
-                <span class="leader" aria-hidden="true"></span>
-                <span class="price">${p.price_cents > 0 ? `<small>R$</small>${esc(brl(p.price_cents).replace(/^R\$\s*/, ''))}` : 'a definir'}</span>
-              </a>
-              <p>${esc(PLAN_FOR[p.id] ?? '')}</p>
-              ${list}
-            </li>`;
+    const who = p.per_professional ? 'Paga só pelos barbeiros ativos' : p.max_professionals === 1 ? '1 profissional (só você)' : p.max_professionals ? `Até ${p.max_professionals} profissionais` : 'Profissionais ilimitados';
+    return `<article class="card${i === 1 ? ' pick' : ''}">
+            <h3>${esc(p.name)}</h3>
+            <p class="c-price">${p.price_cents > 0 ? `${esc(brl(p.price_cents))}<small>${p.per_professional ? 'por barbeiro / mês' : '/mês'}</small>` : 'Preço em definição'}</p>
+            ${PLAN_FOR[p.id] ? `<p class="c-for">${esc(PLAN_FOR[p.id])}</p>` : ''}
+            <p class="c-trial">${Number(p.trial_days) || 0} dias de teste grátis</p>
+            <ul><li>${esc(who)}</li>${feats.map((f) => `<li>${esc(FEATURE[f] ?? f)}</li>`).join('')}</ul>
+            <a class="c-btn" href="/criar-conta?plano=${esc(p.id)}">Testar grátis</a>
+          </article>`;
   }).join('\n');
   const mid = priced.filter((x) => x.per_professional)[1] ?? priced[0];
-  const example = mid ? `<p class="board-example">3 barbeiros no ${esc(mid.name)} = <strong>${esc(brl(mid.price_cents * 3))}</strong> por mês.</p>` : '';
+  const example = mid ? `<p class="cards-example">Exemplo: 3 barbeiros no ${esc(mid.name)} = <strong>${esc(brl(mid.price_cents * 3))} por mês</strong>. Trabalha sozinho? Paga por um barbeiro só.</p>` : '';
   const min = priced.length ? brl(Math.min(...priced.map((p) => p.price_cents))) : '';
   let html = HOME_HTML
-    .replace(/<ul class="plans">[\s\S]*?<\/ul>\s*<p class="board-example">[\s\S]*?<\/p>/, `<ul class="plans">${items}</ul>${example}`)
+    .replace('<!--CARTOES-->', `<div class="cards">${cards}</div>${example}`)
     .replace(/R\$ 44,90/g, min || 'R$ 44,90')
     .replace(/14 dias grátis/g, `${o.trialDays || 14} dias grátis`);
   const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p>O ${esc(PLATFORM.name)} também atende salões de beleza, manicures, clínicas de estética, estúdios de tatuagem e banho e tosa. Mudam as palavras e os serviços sugeridos.</p><ul>${NICHES.filter((n) => n !== 'barbearia').map((n) => `<li><a href="/${n}">${esc(NICHE[n].label)} →</a></li>`).join('')}</ul></div></section>`;
