@@ -1678,12 +1678,6 @@
     .plans .plan-feats li::before { content: ""; position: absolute; left: 2px; top: .38em; width: 10px; height: 6px; border-left: 2px solid var(--red); border-bottom: 2px solid var(--red); transform: rotate(-45deg); }
     .plans .plan-feats li.plan-plus { padding-left: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
     .plans .plan-feats li.plan-plus::before { display: none; }
-    .other-niches { padding: 56px 0; border-top: 1px solid var(--line); }
-    .other-niches h2 { font-family: var(--display); font-size: clamp(26px, 4vw, 40px); letter-spacing: -.035em; line-height: 1.1; }
-    .other-niches p { margin-top: 10px; max-width: 60ch; color: var(--muted); }
-    .other-niches ul { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
-    .other-niches a { display: inline-block; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
-    .other-niches a:hover { border-color: var(--red); color: var(--red); }
     /* cartões de plano (estilo da página antiga, que o dono preferiu) */
     .pricing-grid { display: block; }
     .pricing-grid > div:first-child { max-width: 640px; }
@@ -1710,6 +1704,23 @@
     /* exemplo de lembrete: letra de texto, como uma mensagem de verdade */
     .message p { font-family: var(--sans); font-size: clamp(18px, 1.7vw, 21px); font-weight: 500; line-height: 1.5; letter-spacing: 0; max-width: 40ch; }
     .message em { font-weight: 700; }
+    /* outros ramos: um cartão por ramo, com os serviços sugeridos de verdade */
+    .other-niches { padding: 64px 0 72px; background: var(--paper-dark); }
+    .other-niches h2 { font-family: var(--display); font-size: clamp(30px, 4.4vw, 46px); font-weight: 750; letter-spacing: -.035em; line-height: 1.05; }
+    .other-niches .on-lede { margin-top: 12px; max-width: 58ch; color: var(--muted); font-size: 17px; line-height: 1.5; }
+    .nc-grid { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+    .nc > a { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 22px 20px 20px; background: var(--paper-light); border-radius: 16px; border: 1px solid transparent; color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+    .nc > a:hover { border-color: var(--red); transform: translateY(-2px); }
+    .nc h3 { font-family: var(--display); font-size: 22px; font-weight: 750; letter-spacing: -.03em; line-height: 1.15; }
+    .nc-svc { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; border-top: 1px solid var(--line); }
+    .nc-svc li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+    .nc-svc small { color: var(--muted); font-size: 13px; }
+    .nc-svc b { font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
+    .nc-note { padding: 10px 12px; border-left: 3px solid var(--red); background: var(--paper); font-size: 14.5px; line-height: 1.45; }
+    .nc-note small { display: block; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .nc-com { color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .nc-go { margin-top: auto; color: var(--red); font-weight: 700; font-size: 15px; }
+    @media (prefers-reduced-motion: reduce) { .nc > a { transition: none; } .nc > a:hover { transform: none; } }
   </style>
 </head>
 

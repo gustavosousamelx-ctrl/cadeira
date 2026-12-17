@@ -507,7 +507,20 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
     .replace('<!--CARTOES-->', `<div class="cards">${cards}</div>${example}`)
     .replace(/R\$ 44,90/g, min || 'R$ 44,90')
     .replace(/14 dias grátis/g, `${o.trialDays || 14} dias grátis`);
-  const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p>O ${esc(PLATFORM.name)} também atende salões de beleza, manicures, clínicas de estética, estúdios de tatuagem e banho e tosa. Mudam as palavras e os serviços sugeridos.</p><ul>${NICHES.filter((n) => n !== 'barbearia').map((n) => `<li><a href="/${n}">${esc(NICHE[n].label)} →</a></li>`).join('')}</ul></div></section>`;
+  /* cada ramo na língua dele (revisado com ChatGPT e Gemini): título curto, rótulo e exemplo da anotação do cliente */
+  const NC: Partial<Record<Niche, [title: string, label: string, note: string]>> = {
+    salao: ['Salão de beleza', 'Preferência da cliente', 'Coloração no tom 7.1. Escova com as pontas para dentro.'],
+    unhas: ['Unhas e sobrancelhas', 'Preferência da cliente', 'Formato amendoado, esmalte nude e sobrancelha natural.'],
+    estetica: ['Clínica de estética', 'Cuidados com a pele', 'Pele sensível: evitar ácidos.'],
+    tatuagem: ['Estúdio de tatuagem', 'Ideia da tattoo', 'Fineline, uns 8 cm, no antebraço esquerdo.'],
+    pet: ['Banho e tosa', 'Cuidados com o pet', 'Thor, shih-tzu. Tem medo do secador.'],
+  };
+  const nicheCard = (n: Niche) => { const x = NICHE[n]; const [title, label, note] = NC[n] ?? [x.label, 'Anotação no cliente', x.ph.note]; const min = (m: number) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+    return `<li class="nc"><a href="/${n}"><h3>${esc(title)}</h3>
+      <ul class="nc-svc">${x.services.slice(0, 3).map(([name, , d, c]) => `<li><span>${esc(name)}</span><small>${min(d)}</small><b>${esc(brl(c))}</b></li>`).join('')}</ul>
+      <p class="nc-note"><small>${esc(label)}</small>“${esc(note)}”</p>
+      <span class="nc-go">Ver a página para ${esc(x.shop)} →</span></a></li>`; };
+  const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p class="on-lede">O mesmo sistema, com as palavras e os serviços do seu ramo. Você já começa com estes serviços prontos no cadastro, anota o que cada cliente prefere e muda o que quiser.</p><ul class="nc-grid">${NICHES.filter((n) => n !== 'barbearia').map(nicheCard).join('')}</ul></div></section>`;
   html = html.replace('<footer class="footer">', niches + '\n  <footer class="footer">')
     .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" type="image/svg+xml"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="website"><meta property="og:title" content="Cadeira — Sistema para barbearias">\n</head>');
   if (o.user) html = html.replace(/href="\/entrar"([^>]*)>\s*Entrar/g, 'href="/app"$1>Abrir o painel');
