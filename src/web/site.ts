@@ -50,7 +50,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     <section class="hero"><div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="kicker">Sistema para barbearia</p>
-        <h1>Chega de parar o corte para responder mensagem.</h1>
+        <h1>Chega de parar o <span class="mark">corte</span> para responder mensagem.</h1>
         <p class="lede">Seu cliente escolhe o barbeiro e o horário pelo link, sem baixar nada, e remarca sozinho. Na véspera, um toque abre o WhatsApp da barbearia com o lembrete pronto. A partir do plano Intermediário, você também fecha o caixa e já sabe a comissão de cada barbeiro.</p>
         ${o.billingOpen === false ? launchNotice : ''}
         <div class="cta"><a class="btn red lg" href="/criar-conta">Criar minha barbearia</a><a class="btn line lg" href="/exemplo">Ver uma barbearia de exemplo</a></div>

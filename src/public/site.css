@@ -412,3 +412,22 @@ section h2{font-size:clamp(34px,4.4vw,54px)}
 .pc-for{color:var(--ink2);font-size:15px;line-height:1.4}
 .price-example{color:var(--ink2);font-size:16px;max-width:62ch;margin-top:10px}
 .price-example b{color:var(--ink)}
+
+/* ---------- visual novo (17/12): identidade de barbearia, ideias do ChatGPT, Gemini e Grok ---------- */
+body.site{--bg:#FBF9F5}
+/* filete do poste de barbeiro, fino, só embaixo do topo */
+.top{border-bottom:0}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:4px;background:repeating-linear-gradient(-45deg,var(--red) 0 8px,var(--ink) 8px 16px,var(--bg) 16px 24px)}
+/* a palavra do ofício em vermelho */
+.hero h1{text-wrap:balance}
+.hero h1 .mark{color:var(--red)}
+/* um botão manda; o exemplo vira link */
+.site .cta .btn.red{min-height:56px;font-size:17px;font-weight:700}
+.site .cta .btn.line{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--red);text-decoration-thickness:2px}
+/* promessas: tabela de barbearia, sem pílulas */
+.site .promises li{background:none;border:0;padding:0;box-shadow:none}
+.site .promises li::before{width:8px;height:2px;border-radius:0;background:var(--red)}
+/* preços como a tabela pendurada na parede da barbearia */
+.home-prices .price-card{border:0;border-top:1px solid var(--line2);border-radius:0;box-shadow:none;background:none}
+.home-prices .price-card.pick{border-top:4px solid var(--red)}
+.home-prices .pick .pc-price{color:var(--red)}
