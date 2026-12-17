@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadeira — Agenda, lembretes, caixa e comissão para barbearias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --papel: #f7f4ee;
+      --papel-forte: #efeae0;
+      --superficie: #ffffff;
+      --tinta: #171614;
+      --tinta-suave: #59554e;
+      --tinta-fraca: #7a746b;
+      --linha: #dfd8cb;
+      --linha-forte: #171614;
+      --acao: #d6281f;
+      --acao-escura: #b51f17;
+      --acao-suave: #fdf2f1;
+      --sombra-card: 0 1px 0 rgba(23, 22, 20, 0.04);
+      --sombra-mock: 6px 6px 0 var(--tinta);
+      --fonte-titulo: 'Fraunces', Georgia, serif;
+      --fonte-corpo: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --raio: 10px;
+      --raio-sm: 6px;
+      --largura: 1120px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--papel);
+      color: var(--tinta);
+      font-family: var(--fonte-corpo);
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--largura);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Topo */
+    .topo {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 244, 238, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--linha);
+    }
+
+    .topo-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 62px;
+      max-width: var(--largura);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .marca {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      font-family: var(--fonte-titulo);
+      font-weight: 700;
+      font-size: 1.35rem;
+      letter-spacing: -0.025em;
+      color: var(--tinta);
+      flex-shrink: 0;
+    }
+
+    .marca-simbolo {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--acao);
+      display: inline-block;
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .menu-links {
+      display: none;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--tinta-suave);
+    }
+
+    .menu-links a {
+      text-decoration: none;
+    }
+
+    .menu-links a:hover {
+      color: var(--tinta);
+    }
+
+    .topo-acoes {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .link-entrar {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--tinta-suave);
+      text-decoration: none;
+      padding: 6px 4px;
+    }
+
+    .link-entrar:hover {
+      color: var(--tinta);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      font-family: var(--fonte-corpo);
+      font-weight: 600;
+      border-radius: var(--raio-sm);
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-topo {
+      background: var(--acao);
+      color: #ffffff;
+      font-size: 0.875rem;
+      padding: 9px 14px;
+      min-height: 38px;
+      white-space: nowrap;
+    }
+
+    .btn-topo:hover {
+      background: var(--acao-escura);
+    }
+
+    .btn-primario {
+      background: var(--acao);
+      color: #ffffff;
+      font-size: 1rem;
+      padding: 14px 20px;
+      min-height: 48px;
+      width: 100%;
+    }
+
+    .btn-primario:hover {
+      background: var(--acao-escura);
+    }
+
+    .btn-secundario {
+      background: var(--superficie);
+      color: var(--tinta);
+      border-color: var(--linha-forte);
+      font-size: 0.95rem;
+      padding: 13px 18px;
+      min-height: 48px;
+      width: 100%;
+    }
+
+    .btn-secundario:hover {
+      background: var(--papel-forte);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 32px 0 48px;
+      border-bottom: 1px solid var(--linha);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--acao);
+      margin-bottom: 12px;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 2px;
+      background: var(--acao);
+      display: inline-block;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-family: var(--fonte-titulo);
+      font-weight: 700;
+      font-size: 2.15rem;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--tinta);
+    }
+
+    .hero-texto {
+      margin: 0 0 22px;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--tinta-suave);
+    }
+
+    .hero-botoes {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .fatos-lista {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--tinta);
+    }
+
+    .fatos-lista li {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .fatos-lista li::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--acao);
+      flex-shrink: 0;
+    }
+
+    /* Moldura de celular e prints */
+    .hero-visual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .celular {
+      background: var(--superficie);
+      border: 1.5px solid var(--tinta);
+      border-radius: 22px;
+      padding: 8px;
+      box-shadow: var(--sombra-mock);
+      overflow: hidden;
+    }
+
+    .celular-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--tinta-fraca);
+      padding: 2px 6px 8px;
+    }
+
+    .celular img {
+      border-radius: 14px;
+      border: 1px solid var(--linha);
+      width: 100%;
+    }
+
+    .celular-legenda {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--tinta);
+      padding: 8px 4px 2px;
+      line-height: 1.3;
+    }
+
+    .celular-secundario {
+      margin-top: 20px;
+    }
+
+    /* Seções gerais */
+    .secao {
+      padding: 52px 0;
+      border-bottom: 1px solid var(--linha);
+    }
+
+    .secao-cabecalho {
+      margin-bottom: 28px;
+      max-width: 640px;
+    }
+
+    .secao-rotulo {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--acao);
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-family: var(--fonte-titulo);
+      font-weight: 700;
+      font-size: 1.65rem;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--tinta);
+    }
+
+    .secao-desc {
+      margin: 0;
+      font-size: 0.975rem;
+      color: var(--tinta-suave);
+    }
+
+    /* Blocos de recurso */
+    .bloco-recurso {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: center;
+      padding: 28px 0;
+      border-top: 1px solid var(--linha);
+    }
+
+    .bloco-recurso:first-of-type {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .recurso-numero {
+      font-family: var(--fonte-titulo);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--acao);
+      margin-bottom: 6px;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-family: var(--fonte-titulo);
+      font-weight: 700;
+      font-size: 1.35rem;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--tinta);
+    }
+
+    .recurso-texto {
+      margin: 0 0 14px;
+      color: var(--tinta-suave);
+      font-size: 0.9625rem;
+    }
+
+    .recurso-detalhes {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--tinta);
+      font-size: 0.925rem;
+    }
+
+    .recurso-detalhes li + li {
+      margin-top: 6px;
+    }
+
+    .print-caixa {
+      background: var(--superficie);
+      border: 1px solid var(--linha);
+      border-radius: var(--raio);
+      padding: 10px;
+      box-shadow: var(--sombra-card);
+    }
+
+    .print-caixa img {
+      border-radius: var(--raio-sm);
+      width: 100%;
+    }
+
+    .print-duplo {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    /* Exemplo de lembrete */
+    .lembrete-box {
+      margin-top: 16px;
+      background: var(--superficie);
+      border: 1px solid var(--linha);
+      border-left: 3.5px solid var(--acao);
+      border-radius: var(--raio-sm);
+      padding: 14px 16px;
+    }
+
+    .lembrete-rotulo {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--tinta-fraca);
+      margin-bottom: 6px;
+    }
+
+    .lembrete-msg {
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--tinta);
+    }
+
+    .lembrete-nota {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--tinta-suave);
+    }
+
+    /* Preços */
+    .precos-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .plano {
+      background: var(--superficie);
+      border: 1px solid var(--linha);
+      border-radius: var(--raio);
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .plano-destaque {
+      border-color: var(--tinta);
+      box-shadow: 4px 4px 0 var(--acao);
+    }
+
+    .plano-nome {
+      font-family: var(--fonte-titulo);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0 0 6px;
+      color: var(--tinta);
+    }
+
+    .plano-preco {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 0 0 8px;
+    }
+
+    .plano-valor {
+      font-family: var(--fonte-titulo);
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--tinta);
+    }
+
+    .plano-unidade {
+      font-size: 0.85rem;
+      color: var(--tinta-suave);
+    }
+
+    .plano-para {
+      margin: 0;
+      font-size: 0.925rem;
+      color: var(--tinta-suave);
+    }
+
+    .plano-teste {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--acao);
+      padding-top: 12px;
+      border-top: 1px dashed var(--linha);
+    }
+
+    .exemplo-calculo {
+      margin-top: 18px;
+      background: var(--papel-forte);
+      border: 1px solid var(--linha);
+      border-radius: var(--raio-sm);
+      padding: 14px 16px;
+      font-size: 0.925rem;
+      color: var(--tinta);
+    }
+
+    /* Sem letra miúda */
+    .miuda-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .miuda-item {
+      background: var(--superficie);
+      border: 1px solid var(--linha);
+      border-radius: var(--raio-sm);
+      padding: 16px 18px;
+    }
+
+    .miuda-titulo {
+      margin: 0 0 4px;
+      font-family: var(--fonte-titulo);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--tinta);
+    }
+
+    .miuda-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--tinta-suave);
+    }
+
+    /* Encerramento */
+    .encerramento {
+      padding: 52px 0;
+      text-align: left;
+    }
+
+    .encerramento-box {
+      background: var(--tinta);
+      color: var(--papel);
+      border-radius: var(--raio);
+      padding: 32px 22px;
+    }
+
+    .encerramento h2 {
+      color: var(--papel);
+      font-size: 1.75rem;
+      margin-bottom: 12px;
+    }
+
+    .encerramento p {
+      margin: 0 0 22px;
+      color: #d8d2c7;
+      font-size: 0.95rem;
+      max-width: 520px;
+    }
+
+    .encerramento-acoes {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .encerramento .btn-secundario {
+      background: transparent;
+      color: var(--papel);
+      border-color: rgba(247, 244, 238, 0.35);
+    }
+
+    .encerramento .btn-secundario:hover {
+      background: rgba(247, 244, 238, 0.08);
+    }
+
+    /* Rodapé */
+    .rodape {
+      padding: 32px 0 44px;
+      border-top: 1px solid var(--linha);
+      font-size: 0.875rem;
+      color: var(--tinta-suave);
+    }
+
+    .rodape-linha {
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--tinta);
+    }
+
+    .rodape-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+    }
+
+    .rodape-links a {
+      text-decoration: none;
+      color: var(--tinta-suave);
+    }
+
+    .rodape-links a:hover {
+      color: var(--tinta);
+      text-decoration: underline;
+    }
+
+    /* Tablet e Computador */
+    @media (min-width: 640px) {
+      h1 {
+        font-size: 2.6rem;
+      }
+
+      .hero-botoes {
+        flex-direction: row;
+      }
+
+      .btn-primario,
+      .btn-secundario {
+        width: auto;
+      }
+
+      .encerramento-acoes {
+        flex-direction: row;
+      }
+
+      .miuda-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .print-duplo {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (min-width: 900px) {
+      .menu-links {
+        display: flex;
+      }
+
+      .hero {
+        padding: 52px 0 64px;
+      }
+
+      .hero-grid {
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 44px;
+      }
+
+      h1 {
+        font-size: 3.1rem;
+      }
+
+      .secao {
+        padding: 72px 0;
+      }
+
+      .bloco-recurso {
+        grid-template-columns: 0.95fr 1.05fr;
+        gap: 40px;
+        padding: 40px 0;
+      }
+
+      .bloco-recurso.invertido .recurso-midia {
+        order: -1;
+      }
+
+      .precos-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+
+      .miuda-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .encerramento-box {
+        padding: 44px 40px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .encerramento p {
+        margin-bottom: 0;
+      }
+
+      .rodape-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+
+      .rodape-linha {
+        margin-bottom: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-inner">
+      <a class="marca" href="/">
+        <span class="marca-simbolo" aria-hidden="true"></span>
+        <span>cadeira</span>
+      </a>
+      <nav class="menu-links" aria-label="Navegação principal">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="/planos">Preços</a>
+        <a href="/exemplo">Exemplo</a>
+      </nav>
+      <div class="topo-acoes">
+        <a class="link-entrar" href="/entrar">Entrar</a>
+        <a class="btn btn-topo" href="/criar-conta">Testar grátis</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="kicker">Sistema para barbearia</span>
+          <h1>Chega de parar o corte para responder mensagem.</h1>
+          <p class="hero-texto">
+            Seu cliente escolhe o barbeiro e o horário pelo link, sem baixar nada, e remarca sozinho. Na véspera, um toque abre o WhatsApp da barbearia com o lembrete pronto. A partir do plano Intermediário, você também fecha o caixa e já sabe a comissão de cada barbeiro.
+          </p>
+          <div class="hero-botoes">
+            <a class="btn btn-primario" href="/criar-conta">Criar minha barbearia</a>
+            <a class="btn btn-secundario" href="/exemplo">Ver uma barbearia de exemplo</a>
+          </div>
+          <ul class="fatos-lista">
+            <li>A partir de R$ 44,90 por barbeiro/mês</li>
+            <li>14 dias grátis</li>
+            <li>Sem cartão para testar</li>
+            <li>Sem taxa por agendamento</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="celular">
+            <div class="celular-topo">
+              <span>Cliente</span>
+              <span>Agendamento</span>
+            </div>
+            <img src="/static/img/demo-cliente-horario.jpg" alt="Tela no celular do cliente escolhendo o horário da barbearia">
+            <div class="celular-legenda">Escolhe o horário no link</div>
+          </div>
+
+          <div class="celular celular-secundario">
+            <div class="celular-topo">
+              <span>Cliente</span>
+              <span>Link da reserva</span>
+            </div>
+            <img src="/static/img/demo-cliente-link.jpg" alt="Tela no celular do cliente com os botões confirmar, remarcar e cancelar">
+            <div class="celular-legenda">Confirma, remarca ou cancela</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao" id="como-funciona">
+      <div class="container">
+        <div class="secao-cabecalho">
+          <span class="secao-rotulo">Como funciona na prática</span>
+          <h2>Da cadeira ao fechamento do dia, sem enrolação.</h2>
+          <p class="secao-desc">
+            Tudo organizado para quem atende no balcão e para quem corta cabelo o dia inteiro.
+          </p>
+        </div>
+
+        <div class="bloco-recurso">
+          <div>
+            <div class="recurso-numero">01 · No balcão</div>
+            <h3>Quem é o próximo, sem perder o ritmo do dia.</h3>
+            <p class="recurso-texto">
+              Veja quem é o próximo cliente e quanto falta. Com um toque você marca como atendido e já abre a comanda.
+            </p>
+            <ul class="recurso-detalhes">
+              <li>Linha do dia de cada barbeiro com pausas, folgas e o ponto do "agora".</li>
+              <li>Próximo horário livre à vista para encaixar quem chega sem marcar.</li>
+            </ul>
+          </div>
+          <div class="recurso-midia print-duplo">
+            <div class="print-caixa">
+              <img src="/static/img/demo-hoje.jpg" alt="Tela Hoje do painel com o próximo cliente e a linha do dia de cada barbeiro">
+            </div>
+            <div class="print-caixa">
+              <img src="/static/img/demo-hoje-celular.jpg" alt="Versão no celular da tela Hoje do painel da barbearia">
+            </div>
+          </div>
+        </div>
+
+        <div class="bloco-recurso invertido">
+          <div>
+            <div class="recurso-numero">02 · Lembretes</div>
+            <h3>Na véspera, o lembrete sai pelo seu WhatsApp.</h3>
+            <p class="recurso-texto">
+              A tela Lembretes lista os horários de amanhã. O cliente abre o link e confirma, remarca ou cancela. No painel aparece quem confirmou, e o cancelamento devolve o horário para a agenda.
+            </p>
+            <div class="lembrete-box">
+              <div class="lembrete-rotulo">Exemplo de lembrete</div>
+              <p class="lembrete-msg">
+                "Olá, Caio! Passando para lembrar do seu horário amanhã às 15:00 na Navalha &amp; Co. com Diego. Confirme, remarque ou cancele por aqui: link da reserva"
+              </p>
+              <p class="lembrete-nota">
+                O envio é com um toque, pelo número da própria barbearia; não há mensagem automática nem custo por mensagem.
+              </p>
+            </div>
+          </div>
+          <div class="recurso-midia print-caixa">
+            <img src="/static/img/demo-lembretes.jpg" alt="Lista dos lembretes de amanhã com botão do WhatsApp para cada cliente">
+          </div>
+        </div>
+
+        <div class="bloco-recurso">
+          <div>
+            <div class="recurso-numero">03 · Caixa</div>
+            <h3>Atendeu, fechou a comanda.</h3>
+            <p class="recurso-texto">
+              Lance serviço extra, pomada ou desconto e receba em Pix, dinheiro com troco, débito, crédito ou dividido em dois.
+            </p>
+            <ul class="recurso-detalhes">
+              <li>No fim do dia, o caixa mostra quanto entrou em cada forma de pagamento.</li>
+              <li>Mostra também quanto devia ter na gaveta.</li>
+            </ul>
+          </div>
+          <div class="recurso-midia print-caixa">
+            <img src="/static/img/demo-comanda.jpg" alt="Comanda de um corte de R$ 45 com as formas de pagamento">
+          </div>
+        </div>
+
+        <div class="bloco-recurso invertido">
+          <div>
+            <div class="recurso-numero">04 · Comissão</div>
+            <h3>A conta do barbeiro já sai separada.</h3>
+            <p class="recurso-texto">
+              Você define a porcentagem de cada barbeiro. A cada comanda o sistema separa a parte dele, já com o desconto tirado.
+            </p>
+            <ul class="recurso-detalhes">
+              <li>Produto vendido não entra na comissão.</li>
+              <li>O barbeiro vê a parte dele no celular e você vê a de todos.</li>
+            </ul>
+          </div>
+          <div class="recurso-midia print-caixa">
+            <img src="/static/img/demo-comissao.jpg" alt="Tela de comissões do mês de cada barbeiro">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao" id="precos">
+      <div class="container">
+        <div class="secao-cabecalho">
+          <span class="secao-rotulo">Preços</span>
+          <h2>Por barbeiro por mês, com 14 dias grátis.</h2>
+          <p class="secao-desc">
+            Comece testando sem cartão. Escolha o plano de acordo com o tamanho da sua operação.
+          </p>
+        </div>
+
+        <div class="precos-grid">
+          <article class="plano">
+            <div>
+              <h3 class="plano-nome">Básico</h3>
+              <p class="plano-preco">
+                <span class="plano-valor">R$ 44,90</span>
+                <span class="plano-unidade">/ barbeiro / mês</span>
+              </p>
+              <p class="plano-para">Para organizar a agenda e lembrar o cliente.</p>
+            </div>
+            <div class="plano-teste">14 dias grátis · Sem cartão</div>
+          </article>
+
+          <article class="plano plano-destaque">
+            <div>
+              <h3 class="plano-nome">Intermediário</h3>
+              <p class="plano-preco">
+                <span class="plano-valor">R$ 54,90</span>
+                <span class="plano-unidade">/ barbeiro / mês</span>
+              </p>
+              <p class="plano-para">Para quem tem equipe, caixa e comissão.</p>
+            </div>
+            <div class="plano-teste">14 dias grátis · Sem cartão</div>
+          </article>
+
+          <article class="plano">
+            <div>
+              <h3 class="plano-nome">Completo</h3>
+              <p class="plano-preco">
+                <span class="plano-valor">R$ 84,90</span>
+                <span class="plano-unidade">/ barbeiro / mês</span>
+              </p>
+              <p class="plano-para">Para ver o mês inteiro em números.</p>
+            </div>
+            <div class="plano-teste">14 dias grátis · Sem cartão</div>
+          </article>
+        </div>
+
+        <div class="exemplo-calculo">
+          <strong>Exemplo:</strong> 3 barbeiros no Intermediário = <strong>R$ 164,70</strong> por mês.
+        </div>
+      </div>
+    </section>
+
+    <section class="secao">
+      <div class="container">
+        <div class="secao-cabecalho">
+          <span class="secao-rotulo">Sem letra miúda</span>
+          <h2>Regras claras do começo ao fim.</h2>
+        </div>
+
+        <div class="miuda-grid">
+          <div class="miuda-item">
+            <h3 class="miuda-titulo">Sem taxa por agendamento</h3>
+            <p class="miuda-desc">O cliente marca pelo link e você não paga extra por horário agendado.</p>
+          </div>
+          <div class="miuda-item">
+            <h3 class="miuda-titulo">Sem fidelidade nem multa</h3>
+            <p class="miuda-desc">Você usa enquanto fizer sentido para a barbearia, sem contrato amarrado.</p>
+          </div>
+          <div class="miuda-item">
+            <h3 class="miuda-titulo">Os clientes são seus</h3>
+            <p class="miuda-desc">A agenda e a base de clientes pertencem à sua barbearia.</p>
+          </div>
+          <div class="miuda-item">
+            <h3 class="miuda-titulo">O cliente não baixa nada</h3>
+            <p class="miuda-desc">Abre no navegador pelo link, escolhe o horário e confirma sem instalar aplicativo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="encerramento">
+      <div class="container">
+        <div class="encerramento-box">
+          <div>
+            <h2>Teste por 14 dias grátis.</h2>
+            <p>Sem cartão para testar, sem taxa por agendamento e sem precisar baixar nada.</p>
+          </div>
+          <div class="encerramento-acoes">
+            <a class="btn btn-primario" href="/criar-conta">Criar minha barbearia</a>
+            <a class="btn btn-secundario" href="/exemplo">Ver uma barbearia de exemplo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape-inner">
+      <p class="rodape-linha">Agenda, lembretes, caixa e comissão para barbearias. Feito no Brasil.</p>
+      <div class="rodape-links">
+        <a href="/criar-conta">Criar conta</a>
+        <a href="/exemplo">Exemplo</a>
+        <a href="/entrar">Entrar</a>
+        <a href="/planos">Planos</a>
+        <a href="/contato">Contato</a>
+        <a href="/termos">Termos</a>
+        <a href="/privacidade">Privacidade</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
