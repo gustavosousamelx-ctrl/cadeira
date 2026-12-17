@@ -1721,6 +1721,41 @@
     .nc-com { color: var(--muted); font-size: 14px; line-height: 1.45; }
     .nc-go { margin-top: auto; color: var(--red); font-weight: 700; font-size: 15px; }
     @media (prefers-reduced-motion: reduce) { .nc > a { transition: none; } .nc > a:hover { transform: none; } }
+    /* pesquisa de concorrentes (17/12): faixa para o cliente, 3 passos e perguntas */
+    .trial { flex-wrap: wrap; row-gap: 6px; }
+    .client-strip .wrap { display: block; }
+    .client-strip { margin: 0; padding: 12px 0; background: var(--ink); color: #EDE8DC; font-size: 14px; line-height: 1.45; }
+    .start, .faq { padding: 72px 0; }
+    .start { background: var(--paper); }
+    .start h2, .faq h2 { font-family: var(--display); font-size: clamp(30px, 4.4vw, 46px); font-weight: 750; letter-spacing: -.035em; line-height: 1.05; }
+    .start ol { margin: 28px 0 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+    .start li { counter-increment: s; position: relative; padding: 22px 20px 20px 66px; background: var(--paper-light); border-radius: 16px; }
+    .start li::before { content: counter(s); position: absolute; left: 20px; top: 20px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; font: 800 16px/1 var(--display); }
+    .start h3 { font-family: var(--display); font-size: 20px; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+    .start p { margin-top: 6px; color: var(--muted); font-size: 15.5px; line-height: 1.5; }
+    .start .s-cta { margin-top: 24px; display: inline-flex; align-items: center; gap: 10px; padding: 15px 22px; border-radius: 10px; background: var(--red); color: #fff; font-weight: 700; text-decoration: none; }
+    .start .s-cta:hover { background: var(--ink); }
+    .faq { border-top: 1px solid var(--line); }
+    .faq-list { margin-top: 24px; max-width: 820px; border-top: 1px solid var(--line); }
+    .faq details { border-bottom: 1px solid var(--line); }
+    .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; padding: 18px 2px; font-weight: 700; font-size: 17px; line-height: 1.35; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-dark); color: var(--red); font-size: 20px; line-height: 1; }
+    .faq details[open] summary::after { content: "–"; }
+    .faq summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+    .faq details p { padding: 0 2px 18px; max-width: 68ch; color: var(--muted); font-size: 16px; line-height: 1.55; }
+    .calc { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #FFFDF6; font-weight: 700; font-size: 17px; }
+    .calc[hidden] { display: none; }
+    .calc button { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid rgba(255,253,246,.7); background: transparent; color: #FFFDF6; font-size: 22px; line-height: 1; cursor: pointer; }
+    .calc button:hover { background: rgba(255,253,246,.15); }
+    .calc input { width: 64px; height: 44px; border-radius: 10px; border: 0; background: #FFFDF6; color: var(--ink); text-align: center; font: 800 20px/1 var(--display); }
+    .calc b { display: none; }
+    .calc span { flex-basis: 100%; }
+    @media (min-width: 600px) { .calc span { flex-basis: auto; margin-right: 6px; } }
+    .calc button:focus-visible, .calc input:focus-visible { outline: 3px solid #FFFDF6; outline-offset: 2px; }
+    .cards { margin-top: 18px; }
+    .card .c-total { padding: 10px 12px; border-radius: 10px; background: var(--paper); font-weight: 700; font-size: 15px; }
+    .card .c-total:empty { display: none; }
   </style>
 </head>
 
@@ -1805,7 +1840,7 @@
 
           <div class="hero-actions">
             <a class="button" href="/criar-conta">
-              Criar minha barbearia
+              Testar grátis por 14 dias
               <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
             </a>
 
@@ -1819,6 +1854,8 @@
             <strong>14 dias grátis</strong>
             <i aria-hidden="true"></i>
             <span>Sem cartão para testar</span>
+            <i aria-hidden="true"></i>
+            <span>Sem fidelidade</span>
           </p>
         </div>
 
@@ -1879,6 +1916,8 @@
         </figure>
       </div>
     </section>
+
+    <p class="client-strip"><span class="wrap">Quer marcar um horário? Use o link que a sua barbearia mandou no WhatsApp ou na bio do Instagram. Este site é para quem atende.</span></p>
 
     <!-- Agenda da barbearia -->
 

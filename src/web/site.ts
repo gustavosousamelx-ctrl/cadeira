@@ -496,6 +496,7 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
             <p class="c-price">${p.price_cents > 0 ? `${esc(brl(p.price_cents))}<small>${p.per_professional ? 'por barbeiro / mês' : '/mês'}</small>` : 'Preço em definição'}</p>
             ${PLAN_FOR[p.id] ? `<p class="c-for">${esc(PLAN_FOR[p.id])}</p>` : ''}
             <p class="c-trial">${Number(p.trial_days) || 0} dias de teste grátis</p>
+            ${p.price_cents > 0 ? `<p class="c-total" data-cents="${Number(p.price_cents)}" data-per="${p.per_professional ? 1 : 0}" aria-live="polite"></p>` : ''}
             <ul><li>${esc(who)}</li>${feats.map((f) => `<li>${esc(FEATURE[f] ?? f)}</li>`).join('')}</ul>
             <a class="c-btn" href="/criar-conta?plano=${esc(p.id)}">Testar grátis</a>
           </article>`;
@@ -504,9 +505,10 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
   const example = mid ? `<p class="cards-example">Exemplo: 3 barbeiros no ${esc(mid.name)} = <strong>${esc(brl(mid.price_cents * 3))} por mês</strong>. Trabalha sozinho? Paga por um barbeiro só.</p>` : '';
   const min = priced.length ? brl(Math.min(...priced.map((p) => p.price_cents))) : '';
   let html = HOME_HTML
-    .replace('<!--CARTOES-->', `<div class="cards">${cards}</div>${example}`)
+    .replace('<!--CARTOES-->', `<div class="calc" data-calc hidden><span>Quantos barbeiros?</span><button type="button" data-step="-1" aria-label="Menos um barbeiro">−</button><input type="number" inputmode="numeric" min="1" max="50" value="3" aria-label="Quantidade de barbeiros"><button type="button" data-step="1" aria-label="Mais um barbeiro">+</button><b data-n></b></div><div class="cards">${cards}</div>${example}`)
     .replace(/R\$ 44,90/g, min || 'R$ 44,90')
-    .replace(/14 dias grátis/g, `${o.trialDays || 14} dias grátis`);
+    .replace(/14 dias grátis/g, `${o.trialDays || 14} dias grátis`)
+    .replace(/grátis por 14 dias/g, `grátis por ${o.trialDays || 14} dias`);
   /* cada ramo na língua dele (revisado com ChatGPT e Gemini): título curto, rótulo e exemplo da anotação do cliente */
   const NC: Partial<Record<Niche, [title: string, label: string, note: string]>> = {
     salao: ['Salão de beleza', 'Preferência da cliente', 'Coloração no tom 7.1. Escova com as pontas para dentro.'],
@@ -521,7 +523,25 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
       <p class="nc-note"><small>${esc(label)}</small>“${esc(note)}”</p>
       <span class="nc-go">Ver a página para ${esc(x.shop)} →</span></a></li>`; };
   const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p class="on-lede">O mesmo sistema, com as palavras e os serviços do seu ramo. Você já começa com estes serviços prontos no cadastro, anota o que cada cliente prefere e muda o que quiser.</p><ul class="nc-grid">${NICHES.filter((n) => n !== 'barbearia').map(nicheCard).join('')}</ul></div></section>`;
-  html = html.replace('<footer class="footer">', niches + '\n  <footer class="footer">')
+  const td = o.trialDays || 14;
+  const start = `<section class="start" aria-labelledby="comecar-t"><div class="wrap"><h2 id="comecar-t">Começa hoje, atende amanhã.</h2><ol>
+      <li><h3>Crie a conta</h3><p>Seu nome, e-mail, uma senha e o nome da barbearia. Sem cartão e sem falar com vendedor.</p></li>
+      <li><h3>Confira serviços e barbeiros</h3><p>Corte, barba e corte e barba já vêm prontos. Ajuste preço, duração e o horário de cada barbeiro.</p></li>
+      <li><h3>Mande o link</h3><p>Coloque o link na bio do Instagram e mande no WhatsApp. O cliente marca sozinho, sem baixar nada.</p></li>
+    </ol><a class="s-cta" href="/criar-conta">Criar minha barbearia →</a></div></section>`;
+  const QA: [string, string][] = [
+    ['Preciso de cartão para testar?', `Não. São ${td} dias usando com a sua agenda de verdade. Se não servir, é só não assinar.`],
+    ['O cliente precisa baixar aplicativo?', 'Não. Ele marca pelo link da barbearia, no navegador do celular. Coloque o link na bio do Instagram e mande no WhatsApp.'],
+    ['O lembrete sai sozinho?', 'É um toque por cliente: o sistema monta a mensagem com o horário e o link e abre o WhatsApp da barbearia, você só envia. Não tem custo por mensagem.'],
+    ['Se o cliente cancelar ou remarcar, eu fico sabendo?', 'Sim. O cancelamento ou a troca aparece na agenda do painel, e o horário volta a ficar livre para outro cliente marcar.'],
+    ['Funciona com mais de um barbeiro?', 'Sim. Cada um tem a própria coluna na agenda, a própria escala e, se você quiser, o próprio acesso, vendo só a agenda e a comissão dele.'],
+    ['Preciso ter CNPJ?', 'Não. Dá para assinar com CPF ou com CNPJ.'],
+    ['Tem fidelidade ou multa? Como cancelo?', 'Não tem fidelidade nem multa. Se não renovar, o acesso continua até o fim do período pago e seus dados ficam guardados se quiser voltar.'],
+    ['Os dados dos meus clientes são de quem?', 'Da sua barbearia. Quando um cliente pedir, você exporta ou apaga os dados dele pelo painel, como prevê a LGPD.'],
+  ];
+  const faq = `<section class="faq" aria-labelledby="faq-t"><div class="wrap"><h2 id="faq-t">Perguntas de quem está pensando em testar</h2><div class="faq-list">${QA.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></div></section>`;
+  html = html.replace('<footer class="footer">', start + '\n' + faq + '\n' + niches + '\n  <footer class="footer">')
+    .replace('</body>', '<script src="/static/precos.js" defer></script>\n</body>')
     .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" type="image/svg+xml"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="website"><meta property="og:title" content="Cadeira — Sistema para barbearias">\n</head>');
   if (o.user) html = html.replace(/href="\/entrar"([^>]*)>\s*Entrar/g, 'href="/app"$1>Abrir o painel');
   return html;
