@@ -60,6 +60,7 @@ export function doc(o: { title: string; body: Safe; css: string[]; fonts?: strin
     <meta name="twitter:description" content="${o.desc}">` : ''}
 ${o.noindex ? raw('<meta name="robots" content="noindex,nofollow">') : ''}
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#17130F"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<meta name="color-scheme" content="light dark"><meta name="darkreader-lock"><script src="/static/modo.js?v=${ASSET_V}"></script>
 ${o.head ?? ''}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 ${(o.fonts ?? [FONT]).map((f) => h`<link rel="stylesheet" href="${f}">`)}

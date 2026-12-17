@@ -1,4 +1,4 @@
-import { BRAND, h, raw, doc, ICON, Safe, ASSET_V } from './html.ts';
+import { BRAND, h, raw, doc, ICON, Safe } from './html.ts';
 import type { Shop } from '../domain/accounts.ts';
 import { resolveTheme, themeVars } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, toLocal, clock, addDays, newToken } from '../lib/core.ts';
@@ -81,7 +81,7 @@ function frame(d: ShopData, title: string, main: Safe, opts: { noindex?: boolean
   </div>
   <footer class="sh-foot"><div class="wrap"><p class="powered">Agendamento por <a href="/">${PLATFORM.name}</a></p></div></footer>`;
   return doc({ title, body, css: ['shop.css'], scripts: ['forms.js'], fonts: [t.preset.fonts], style: themeVars(s.theme), bodyClass: `t-${t.id}`, desc: s.description || `Agende seu horário na ${s.name}.`,
-    noindex: opts.noindex || s.is_demo, head: raw(`<meta name="color-scheme" content="light dark"><meta name="darkreader-lock"><script src="/static/modo.js?v=${ASSET_V}"></script>${opts.url && !opts.noindex ? meta(d, opts.url).s : ''}`) });
+    noindex: opts.noindex || s.is_demo, head: opts.url && !opts.noindex ? meta(d, opts.url) : undefined });
 }
 
 export function unavailable(shop: Pick<Shop, 'name' | 'niche'>) {

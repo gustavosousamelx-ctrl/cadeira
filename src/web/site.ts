@@ -544,7 +544,7 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
   const closing = `<section class="closing-band" aria-labelledby="fim-t"><div class="wrap"><h2 id="fim-t">Monte hoje a agenda de amanhã.</h2><div><p>Crie a conta, confira os serviços e horários que já vêm sugeridos e publique a página quando estiver do seu jeito.</p><a href="/criar-conta">Criar minha barbearia →</a></div></div></section>`;
   html = html.replace('<footer class="footer">', roles + '\n' + start + '\n' + faq + '\n' + niches + '\n' + closing + '\n  <footer class="footer">')
     .replace('</body>', '<script src="/static/precos.js" defer></script>\n</body>')
-    .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" type="image/svg+xml"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="website"><meta property="og:title" content="Cadeira — Sistema para barbearias">\n</head>');
+    .replace('</head>', '<meta name="color-scheme" content="light dark"><meta name="darkreader-lock"><script src="/static/modo.js?v=' + ASSET_V + '"></script><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" type="image/svg+xml"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="website"><meta property="og:title" content="Cadeira — Sistema para barbearias">\n</head>');
   if (o.user) html = html.replace(/href="\/entrar"([^>]*)>\s*Entrar/g, 'href="/app"$1>Abrir o painel');
   return html;
 }

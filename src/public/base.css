@@ -56,3 +56,17 @@ h1,.display{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em}
 
 .skip { position: absolute; left: -999px; top: 8px; z-index: 1000; background: #17130F; color: #fff; padding: 8px 14px; border-radius: 8px; }
 .skip:focus, .skip:focus-visible { left: 8px; }
+
+/* Modo escuro (botão sol/lua, salvo no aparelho). Claro é o padrão. */
+.modo-float{background:var(--paper);color:var(--ink)}
+.modo-float{position:fixed;left:16px;bottom:16px;z-index:60;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer;border:1px solid rgba(0,0,0,.14);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.modo-float svg{width:20px;height:20px}
+.modo-btn .sol{display:none} html[data-modo="escuro"] .modo-btn .lua{display:none} html[data-modo="escuro"] .modo-btn .sol{display:block}
+.modo-float:focus-visible{outline:3px solid #D6281F;outline-offset:2px}
+html[data-modo="escuro"] .modo-float{border-color:rgba(255,255,255,.2)}
+html[data-modo="escuro"]{
+  --canvas:#121110; --paper:#1C1A18; --sunk:#262320; --ink:#F2EEE8; --ink2:#D8D2CA; --muted:#A69E94; --line:#35312D; --line2:#4A453F;
+  --brand:#D6281F; --brand-ink:#FFFFFF; --brand-hover:#B81F17; --brand-soft:#2E1C19; --red-on-dark:#FF6A5E; --night:#0B0A09;
+  --ok:#4CC38A; --ok-soft:#13291E; --warn:#E3A33B; --warn-soft:#2E2211; --danger:#FF7A6E; --danger-soft:#33140F; --info:#86A9F5; --info-soft:#152137;
+  --bg:#121110; --bg2:#1C1A18; color-scheme:dark;
+}

@@ -1,4 +1,4 @@
-@import url("base.css?v=5");
+@import url("base.css?v=8");
 /* Site de vendas. Identidade em DESIGN.md: branco de verdade, preto quente, vermelho de cadeira de barbeiro.
    Títulos em Bricolage Grotesque (pesada, apertada), texto em Geist. Profundidade por contraste de faixas,
    não por sombra; as telas do sistema aparecem grandes e legíveis. */
@@ -412,3 +412,5 @@ section h2{font-size:clamp(34px,4.4vw,54px)}
 .pc-for{color:var(--ink2);font-size:15px;line-height:1.4}
 .price-example{color:var(--ink2);font-size:16px;max-width:62ch;margin-top:10px}
 .price-example b{color:var(--ink)}
+html[data-modo="escuro"] .site .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+html[data-modo="escuro"] .site .btn.primary:hover{background:var(--red-hover)}

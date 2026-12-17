@@ -1,4 +1,4 @@
-@import url("base.css?v=5");
+@import url("base.css?v=8");
 /* Painel: denso, produtivo. Lateral fixa no computador; no celular, barra inferior com os atalhos do dia. */
 .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 /* lateral escura: dá presença à marca e separa navegação do trabalho */
