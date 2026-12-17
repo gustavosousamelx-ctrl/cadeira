@@ -140,7 +140,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/', async (c) => {
     const plans = await activePlans(db);
     const defaultPlan = plans.find(plan => plan.id === 'profissional') ?? plans.find(plan => plan.max_professionals !== 1) ?? plans[0];
-    return c.html(site.home({ billingOpen: !!prov, trialDays: defaultPlan?.trial_days ?? 0, user: !!c.get('user'), plans }));
+    return c.html(site.homePage({ billingOpen: !!prov, trialDays: defaultPlan?.trial_days ?? 0, user: !!c.get('user'), plans }));
   });
   app.get('/entrar', (c) => c.get('user') ? c.redirect('/app') : c.html(site.loginPage({ ok: c.req.query('senha') === '1' ? 'Senha alterada. Entre com a senha nova.' : undefined })));
 

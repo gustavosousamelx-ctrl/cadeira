@@ -1670,6 +1670,20 @@
     }
     /* títulos em Bricolage Grotesque (sem itálico de verdade): sem inclinação falsa */
     em { font-style: normal; }
+    /* o que vem em cada plano */
+    a.plan-line { color: inherit; text-decoration: none; }
+    a.plan-line:hover .plan-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+    .plans .plan-feats { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+    .plans .plan-feats li { position: relative; padding: 0 0 0 22px; border: 0; color: var(--ink); font-size: 14px; line-height: 1.4; }
+    .plans .plan-feats li::before { content: ""; position: absolute; left: 2px; top: .38em; width: 10px; height: 6px; border-left: 2px solid var(--red); border-bottom: 2px solid var(--red); transform: rotate(-45deg); }
+    .plans .plan-feats li.plan-plus { padding-left: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .plans .plan-feats li.plan-plus::before { display: none; }
+    .other-niches { padding: 56px 0; border-top: 1px solid var(--line); }
+    .other-niches h2 { font-family: var(--display); font-size: clamp(26px, 4vw, 40px); letter-spacing: -.035em; line-height: 1.1; }
+    .other-niches p { margin-top: 10px; max-width: 60ch; color: var(--muted); }
+    .other-niches ul { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
+    .other-niches a { display: inline-block; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .other-niches a:hover { border-color: var(--red); color: var(--red); }
   </style>
 </head>
 

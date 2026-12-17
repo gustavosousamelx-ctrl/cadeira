@@ -1,4 +1,5 @@
 import { h, doc, LOGO, Safe, flash, ICON, ASSET_V } from './html.ts';
+import { readFileSync } from 'node:fs';
 import { PLATFORM, brl, normalizeSlug } from '../lib/core.ts';
 import { NICHES, NICHE, words, isNiche, type Niche } from '../domain/niches.ts';
 
@@ -478,4 +479,43 @@ export function homeNovo(o: { trialDays: number; user: boolean; plans: any[]; bi
   </main>
   <footer class="n-foot"><div class="n-wrap"><a class="n-brand" href="/novo">${LOGO}<span>${PLATFORM.name}</span></a>
     <nav aria-label="Rodapé"><a href="/planos">Preços</a><a href="/exemplo">Barbearia de exemplo</a><a href="/contato">Contato</a><a href="/termos">Termos</a><a href="/privacidade">Privacidade</a></nav></div></footer>` });
+}
+
+/* ---------- página inicial (versão escolhida pelo dono: ChatGPT + Bricolage) ---------- */
+const HOME_HTML = readFileSync(new URL('./home.html', import.meta.url), 'utf8');
+/** O que cada recurso libera, curto, para a tabela de preços da página inicial. */
+const FEATURE_SHORT: Record<string, string> = { agenda: 'Agenda de cada barbeiro', pagina_publica: 'Link de agendamento com a sua marca', servicos: 'Serviços e preços', equipe: 'Acesso separado para cada um', lembretes: 'Lembrete no WhatsApp: o cliente confirma ou remarca', clientes: 'Clientes e histórico', caixa: 'Caixa, comandas e fechamento do dia', comissoes: 'Comissão de cada barbeiro calculada', relatorios: 'Financeiro do mês: faturamento e ticket médio', suporte_prioritario: 'Suporte prioritário no WhatsApp' };
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export function homePage(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
+  const priced = o.plans.filter((p) => p.price_cents > 0);
+  let prev: Set<string> = new Set();
+  let prevName = '';
+  const items = o.plans.map((p, i) => {
+    const feats = (p.features as string[]).filter((f) => !SOON.has(f));
+    const novos = feats.filter((f) => !prev.has(f));
+    const head = prevName ? `<li class="plan-plus">Tudo do ${esc(prevName)}, mais:</li>` : '';
+    const list = `<ul class="plan-feats">${head}${novos.map((f) => `<li>${esc(FEATURE_SHORT[f] ?? FEATURE[f] ?? f)}</li>`).join('')}</ul>`;
+    prev = new Set(feats); prevName = p.name;
+    return `<li${i === 1 ? ' class="featured"' : ''}>
+              <a class="plan-line" href="/criar-conta?plano=${esc(p.id)}">
+                <h3 class="plan-name">${esc(p.name)}</h3>
+                <span class="leader" aria-hidden="true"></span>
+                <span class="price">${p.price_cents > 0 ? `<small>R$</small>${esc(brl(p.price_cents).replace(/^R\$\s*/, ''))}` : 'a definir'}</span>
+              </a>
+              <p>${esc(PLAN_FOR[p.id] ?? '')}</p>
+              ${list}
+            </li>`;
+  }).join('\n');
+  const mid = priced.filter((x) => x.per_professional)[1] ?? priced[0];
+  const example = mid ? `<p class="board-example">3 barbeiros no ${esc(mid.name)} = <strong>${esc(brl(mid.price_cents * 3))}</strong> por mês.</p>` : '';
+  const min = priced.length ? brl(Math.min(...priced.map((p) => p.price_cents))) : '';
+  let html = HOME_HTML
+    .replace(/<ul class="plans">[\s\S]*?<\/ul>\s*<p class="board-example">[\s\S]*?<\/p>/, `<ul class="plans">${items}</ul>${example}`)
+    .replace(/R\$ 44,90/g, min || 'R$ 44,90')
+    .replace(/14 dias grátis/g, `${o.trialDays || 14} dias grátis`);
+  const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p>O ${esc(PLATFORM.name)} também atende salões de beleza, manicures, clínicas de estética, estúdios de tatuagem e banho e tosa. Mudam as palavras e os serviços sugeridos.</p><ul>${NICHES.filter((n) => n !== 'barbearia').map((n) => `<li><a href="/${n}">${esc(NICHE[n].label)} →</a></li>`).join('')}</ul></div></section>`;
+  html = html.replace('<footer class="footer">', niches + '\n  <footer class="footer">')
+    .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" type="image/svg+xml"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="website"><meta property="og:title" content="Cadeira — Sistema para barbearias">\n</head>');
+  if (o.user) html = html.replace(/href="\/entrar"([^>]*)>\s*Entrar/g, 'href="/app"$1>Abrir o painel');
+  return html;
 }
