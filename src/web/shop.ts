@@ -201,7 +201,7 @@ export function managePage(d: ShopData, b: any, token: string, o: { url?: string
     </dl>
     ${o.fresh && b.status !== 'cancelled' && o.url && b.customer_phone ? (() => {
       // manda para o próprio WhatsApp do cliente: o horário e o link ficam guardados na conversa dele
-      const me = String(b.customer_phone).replace(/D/g, ''), to = me.length <= 11 ? '55' + me : me;
+      const me = String(b.customer_phone).replace(/\D/g, ''), to = me.length <= 11 ? '55' + me : me;
       const msg = `Meu horário na ${s.name}: ${dayLabel(L.date)}, ${hhmm(L.minutes)} (${services} com ${b.pro_name}).
 Para ver, remarcar ou cancelar: ${o.url}
 Para marcar de novo: ${o.url.split('/reserva/')[0]}`;

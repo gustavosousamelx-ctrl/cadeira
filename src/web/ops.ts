@@ -29,7 +29,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
     ${d.closed ? h`<p class="flash" role="status">O caixa de hoje está fechado.</p>` : ''}
     <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">${b ? h`<input type="hidden" name="expectedDeposit" value="${deposit}">` : ''}<input type="hidden" name="day" value="${toLocal(clock.now(), ctx.shop.timezone).date}">
       <input type="hidden" name="bookingId" value="${b?.id ?? ''}">
-      ${b ? '' : h`<input type="hidden" name="requestKey" value="${randomUUID()}">`}
+      <input type="hidden" name="requestKey" value="${randomUUID()}">
       <div class="co-main">
         ${b ? h`<section class="block co-who"><span class="ava">${initials(b.customer)}</span><span class="who"><b>${b.customer}</b><small>${dayLabel(when!.date)}, ${when!.time} · com ${b.pro_name}</small></span>${chip(b.status)}</section>`
           : h`<section class="block"><h2>Quem atendeu</h2><div class="grid3">

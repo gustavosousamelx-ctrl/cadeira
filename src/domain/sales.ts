@@ -3,6 +3,7 @@ import type { Ctx } from './accounts.ts';
 import { can, must } from './accounts.ts';
 import { AppError, addDays, clock, digits, forbidden, invalid, isDate, localToUtc, notFound, toLocal } from '../lib/core.ts';
 import { parseMoney } from './catalog.ts';
+import { createHash } from 'node:crypto';
 
 /*
  * Caixa: o que o cliente pagou à barbearia. Separado da assinatura SaaS.
@@ -53,13 +54,16 @@ async function depositOf(q: Q, bookingId: string): Promise<number> {
 const fmt = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 /** Chave do formulário (campo oculto requestKey): o mesmo envio repetido não lança duas vezes. */
 const formKey = (f: Record<string, any>) => { const k = String(f.requestKey ?? ''); return UUID.test(k) ? k : null; };
+/** Impressão de tudo o que veio no formulário (menos a chave): reenvio igual confirma, formulário antigo com outros dados não. */
+const formHash = (f: Record<string, any>) => createHash('sha256').update(JSON.stringify(Object.keys(f).filter((k) => k !== 'requestKey').sort().map((k) => [k, arr(f[k]).map((v: any) => String(v).trim())]))).digest('hex').slice(0, 32);
 const STALE = 'Esta tela já foi usada para outro lançamento. Atualize a página e lance de novo.';
 const dayClosed = async (q: Q, day: string) => !!await q.one('select 1 from cash_closings where day = $1', [day]);
 
 export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
   must(ctx, 'sales.create');
   const bookingId = String(f.bookingId || '');
-  const requestKey = bookingId || !f.requestKey ? null : String(f.requestKey);
+  const requestKey = !f.requestKey ? null : String(f.requestKey);
+  const requestHash = formHash(f);
   if (requestKey && !UUID.test(requestKey)) throw invalid('Reabra a comanda para continuar.');
   const extraServices = [...new Set(arr(f.svc))];
   if (extraServices.some(id => !UUID.test(id))) throw invalid('Confira os serviços selecionados.');
@@ -78,7 +82,7 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
-    const previousSale = () => q.one('select id, total_cents, discount_cents from sales where created_by = $1 and request_key = $2', [ctx.user.id, requestKey]);
+    const previousSale = () => q.one('select id, status, request_hash from sales where created_by = $1 and request_key = $2', [ctx.user.id, requestKey]);
     // mesmo formulário enviado de novo: confirma a venda que já entrou, se for a mesma (conferido abaixo, com o total)
     const previous = requestKey ? await previousSale() : null;
     if (!previous) {
@@ -140,12 +144,12 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
     if (cash && String(f.cashReceived ?? '').trim() && money(f.cashReceived) < cash.amount) throw invalid('O dinheiro recebido é menor que a parte em dinheiro da comanda.');
     const pct = new Map((await q.all('select id, commission_pct::float pct from professionals where id = any($1::uuid[])', [[...new Set(items.map((i) => i.pro).filter(Boolean))]])).map((r) => [r.id, r.pct as number]));
     if (previous) {
-      if (previous.total_cents !== total || previous.discount_cents !== discount) throw invalid(STALE);
+      if (previous.status !== 'paid' || previous.request_hash !== requestHash) throw invalid(STALE);
       return previous.id as string;
     }
-    const sale = await q.one(`insert into sales (shop_id, booking_id, customer_id, status, subtotal_cents, discount_cents, total_cents, paid_at, created_by, request_key, deposit_cents)
-      values ($1,$2,$3,'paid',$4,$5,$6,$7,$8,$9,$10) on conflict (shop_id,created_by,request_key) do nothing returning id`,
-      [ctx.shop.id, booking?.id ?? null, customerId, subtotal, discount, total, now, ctx.user.id, requestKey, deposit]);
+    const sale = await q.one(`insert into sales (shop_id, booking_id, customer_id, status, subtotal_cents, discount_cents, total_cents, paid_at, created_by, request_key, deposit_cents, request_hash)
+      values ($1,$2,$3,'paid',$4,$5,$6,$7,$8,$9,$10,$11) on conflict (shop_id,created_by,request_key) do nothing returning id`,
+      [ctx.shop.id, booking?.id ?? null, customerId, subtotal, discount, total, now, ctx.user.id, requestKey, deposit, requestHash]);
     if (!sale) return (await previousSale())!.id as string;
     // Arredonda o desconto acumulado para distribuir os centavos sem criar um item acima do preço original.
     let grossSoFar = 0, discountSoFar = 0;
@@ -201,15 +205,15 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
     if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Registre o sinal de novo.');
-    const again = key ? await q.one('select id, booking_id, amount_cents, method from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
-    if (again) { if (again.booking_id !== bookingId || again.amount_cents !== amount || again.method !== method) throw invalid(STALE); return again.id as string; }
+    const again = key ? await q.one('select id, request_hash from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) { if (again.request_hash !== formHash(f)) throw invalid(STALE); return again.id as string; }
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado. Registre o sinal amanhã.');
     const b = await q.one('select id, status, professional_id, price_cents from bookings where id = $1 for update', [bookingId]);
     if (!b || (!can(ctx, 'agenda.all') && b.professional_id !== ctx.professionalId)) throw notFound('Atendimento não encontrado.');
     if (!['pending', 'confirmed'].includes(b.status)) throw invalid('Só dá para registrar sinal em horário marcado que ainda não foi atendido.');
     const already = await depositOf(q, bookingId);
     if (already + amount > b.price_cents) throw invalid(`O sinal não pode passar do valor do horário (${fmt(b.price_cents)}). Já pago: ${fmt(already)}.`);
-    const d = await q.one(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id`, [ctx.shop.id, bookingId, method, amount, now, ctx.user.id, key]);
+    const d = await q.one(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, created_by, request_key, request_hash) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`, [ctx.shop.id, bookingId, method, amount, now, ctx.user.id, key, formHash(f)]);
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, bookingId, b.status, ctx.user.id, `Sinal de ${fmt(amount)} (${METHODS[method]})`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.created','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, bookingId, JSON.stringify({ deposit_id: d!.id, amount_cents: amount, method })]);
     return d!.id as string;
@@ -230,10 +234,9 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, f: Record<string
     const d = await q.one('select id, booking_id, status, paid_at, amount_cents, method from booking_deposits where id = $1 for update', [id]);
     if (!d) throw notFound('Sinal não encontrado.');
     // reenvio do mesmo formulário de devolução: já foi feito
-    const prev = key ? await q.one('select id, booking_id, amount_cents from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    const prev = key ? await q.one('select request_hash from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
     if (prev) {
-      const whole = partial === undefined || String(partial).trim() === '';
-      if (prev.booking_id !== d.booking_id || (whole ? prev.id !== d.id : prev.amount_cents !== money(partial))) throw invalid(STALE);
+      if (prev.request_hash !== formHash({ ...f, depositId: id })) throw invalid(STALE);
       return;
     }
     if (d.status !== 'paid') throw invalid('Este sinal já foi devolvido.');
@@ -252,13 +255,13 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, f: Record<string
     if (part <= 0 || part > d.amount_cents) throw invalid(`Informe quanto devolver (até ${fmt(d.amount_cents)}).`);
     const why = (reason || 'Devolvido').slice(0, 140);
     if (part === d.amount_cents) {
-      await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4, request_key = coalesce(request_key, $5) where id = $1`, [id, why, late ? 'refunded' : 'void', late ? now : null, key]);
+      await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4 where id = $1`, [id, why, late ? 'refunded' : 'void', late ? now : null]);
     } else {
       // devolução de parte: o sinal se divide em duas linhas com o mesmo dia e forma; a parte devolvida
       // segue a mesma regra da devolução inteira, então o total do dia em que o sinal entrou não muda
       await q.exec('update booking_deposits set amount_cents = amount_cents - $2 where id = $1', [id, part]);
-      await q.exec(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, status, void_reason, refunded_at, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [ctx.shop.id, d.booking_id, d.method, part, d.paid_at, late ? 'refunded' : 'void', why, late ? now : null, ctx.user.id, key]);
+      await q.exec(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, status, void_reason, refunded_at, created_by, request_key, request_hash) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [ctx.shop.id, d.booking_id, d.method, part, d.paid_at, late ? 'refunded' : 'void', why, late ? now : null, ctx.user.id, key, formHash({ ...f, depositId: id })]);
     }
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `${part === d.amount_cents ? 'Sinal' : 'Parte do sinal:'} ${fmt(part)} devolvido`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, amount_cents: part, late, reason: (reason || '').slice(0, 140) })]);
@@ -292,11 +295,11 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
     const day = toLocal(clock.now(), ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
     if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Confira se o lançamento é de hoje e lance de novo.');
-    const again = key ? await q.one('select id, kind, amount_cents from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
-    if (again) { if (again.kind !== kind || again.amount_cents !== amount) throw invalid(STALE); return again.id as string; }
+    const again = key ? await q.one('select id, request_hash from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) { if (again.request_hash !== formHash(f)) throw invalid(STALE); return again.id as string; }
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado.');
     if (kind === 'abertura' && await q.one(`select 1 from cash_moves where day = $1 and kind = 'abertura' and status = 'ok'`, [day])) throw invalid('O troco inicial de hoje já foi lançado. Para colocar mais dinheiro, use "Colocar mais troco".');
-    const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id, key]);
+    const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by, request_key, request_hash) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id, key, formHash(f)]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'cash.move','cash',$3,$4)`, [ctx.shop.id, ctx.user.id, m!.id, JSON.stringify({ day, kind, amount_cents: amount })]);
     return m!.id as string;
   });

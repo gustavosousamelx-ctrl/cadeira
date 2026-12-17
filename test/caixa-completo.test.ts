@@ -273,6 +273,23 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     for (let i = 0; i < 2; i++) assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: walk })), /sale/);
     assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { ...walk, productPrice: ['45', ''] }, headers: back })), /Atualize a página/);
     assert.equal((await E.db.tenant(shop.id, (q: any) => q.one('select count(*)::int c from sales where request_key = $1', [k4]))).c, 1);
+    // 4ª revisão: despesa reaproveitada com outro motivo; sinal reaproveitado depois de devolver parte; comanda reenviada depois do estorno
+    const k5 = '6f1c2a40-0000-4000-8000-000000000013';
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '20', note: 'Água', requestKey: k5 } });
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '20', note: 'Lâminas', requestKey: k5 }, headers: back })), /Atualize a página/);
+    const o = await mk('2026-12-08', '16:00', 'Cliente O', '11900000014');
+    const k6 = '6f1c2a40-0000-4000-8000-000000000014', depForm = { bookingId: o, amount: '50', method: 'pix', requestKey: k6 };
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: depForm });
+    const dO = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [o]));
+    await E.req(`/app/s/kappa/caixa/sinal/${dO.id}/devolver`, { cookie: A.cookie, form: { bookingId: o, amount: '20', reason: 'desconto' } });
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { ...depForm, amount: '30' }, headers: back })), /Atualize a página/);
+    clock.now = () => T('2026-12-08', '15:50');
+    const k7 = '6f1c2a40-0000-4000-8000-000000000015', saleForm = { bookingId: o, method1: 'dinheiro', expectedDeposit: '3000', requestKey: k7 };
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: saleForm })), /sale/);
+    const sO = await E.db.tenant(shop.id, (q: any) => q.one(`select id from sales where booking_id = $1 and status = 'paid'`, [o]));
+    await E.req(`/app/s/kappa/caixa/venda/${sO.id}/estornar`, { cookie: A.cookie, form: { reason: 'lançado errado' } });
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: saleForm, headers: back })), /Atualize a página/);
+    assert.equal((await E.db.tenant(shop.id, (q: any) => q.one(`select count(*)::int c from sales where booking_id = $1 and status = 'paid'`, [o]))).c, 0);
   });
 });
 

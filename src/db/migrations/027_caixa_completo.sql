@@ -13,6 +13,7 @@ create table cash_moves (
   status text not null default 'ok' check (status in ('ok','void')),
   created_by uuid references users(id) on delete set null,
   request_key text check (request_key is null or length(request_key) between 8 and 80),
+  request_hash text,
   created_at timestamptz not null default now()
 );
 create index cash_moves_day_idx on cash_moves(shop_id, day);
@@ -33,6 +34,7 @@ create table booking_deposits (
   void_reason text,
   refunded_at timestamptz,
   request_key text check (request_key is null or length(request_key) between 8 and 80),
+  request_hash text,
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now(),
   foreign key (shop_id, booking_id) references bookings(shop_id, id) on delete cascade
