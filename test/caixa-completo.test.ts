@@ -245,6 +245,8 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     for (let i = 0; i < 2; i++) await E.req(`/app/s/kappa/caixa/sinal/${dm.id}/devolver`, { cookie: A.cookie, form: { bookingId: m, amount: '10', reason: 'desconto', requestKey: key, expected: '5000' }, headers: back });
     const rows = await E.db.tenant(shop.id, (q: any) => q.all('select status, amount_cents from booking_deposits where booking_id = $1 order by amount_cents desc', [m]));
     assert.deepEqual(rows.map((r: any) => r.status + ':' + r.amount_cents), ['paid:4000', 'refunded:1000'], 'devolveu uma vez só, e como devolução de outro dia');
+    // mesmo formulário reaproveitado para devolver outro valor: avisa
+    assert.match(flashOf(await E.req(`/app/s/kappa/caixa/sinal/${dm.id}/devolver`, { cookie: A.cookie, form: { bookingId: m, amount: '20', requestKey: key }, headers: back })), /Atualize a página/);
     // tela antiga (ainda mostrando 50) não devolve de novo
     assert.match(flashOf(await E.req(`/app/s/kappa/caixa/sinal/${dm.id}/devolver`, { cookie: A.cookie, form: { bookingId: m, amount: '10', expected: '5000' }, headers: back })), /sinal mudou/);
     // segunda continua com os 50; terça: 100 de troco − 10 devolvidos

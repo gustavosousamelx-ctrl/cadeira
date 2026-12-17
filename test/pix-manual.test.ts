@@ -26,6 +26,8 @@ test('Pix manual enviado duas vezes registra um pagamento só; 31/01 + 1 mês te
     assert.equal(b.until.toISOString(), a.until.toISOString());
     const n = await E.db.system((q: any) => q.one(`select count(*)::int c, sum(amount_cents)::int v from saas_payments where shop_id = $1 and provider = 'pix_manual'`, [shop.id]));
     assert.deepEqual(n, { c: 1, v: 2990 });
+    // formulário antigo reaproveitado para outro valor: não confirma calado
+    await assert.rejects(registerPixPayment(E.db, admin, shop.id, { ...form, months: '2', amount: '89,80' }), /já foi usado para outro Pix/);
     // outro Pix de verdade (formulário novo) soma mais um mês a partir do fim pago
     const c = await registerPixPayment(E.db, admin, shop.id, { ...form, requestKey: '6f1c2a40-0000-4000-8000-0000000000ab' });
     assert.equal(c.until.toISOString(), '2027-03-28T15:00:00.000Z');

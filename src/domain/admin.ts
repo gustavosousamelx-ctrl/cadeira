@@ -155,8 +155,12 @@ export async function registerPixPayment(db: Db, admin: User, shopId: string, ra
     const s = await q.one('select * from saas_subscriptions where shop_id = $1 for update', [shopId]);
     if (!s) throw notFound();
     // mesmo formulário enviado de novo: não libera outro período
-    const again = requestKey ? await q.one('select period_end from saas_payments where shop_id = $1 and request_key = $2', [shopId, requestKey]) : null;
-    if (again) return { plan: plan.name as string, until: new Date(again.period_end) };
+    const again = requestKey ? await q.one('select plan_id, amount_cents, period_start, period_end from saas_payments where shop_id = $1 and request_key = $2', [shopId, requestKey]) : null;
+    if (again) {
+      const same = again.plan_id === plan.id && again.amount_cents === amount && addMonths(new Date(again.period_start), months).getTime() === new Date(again.period_end).getTime();
+      if (!same) throw invalid('Este formulário já foi usado para outro Pix. Atualize a página e registre de novo.');
+      return { plan: plan.name as string, until: new Date(again.period_end) };
+    }
     if (plan.max_professionals && pros > plan.max_professionals) throw invalid(`Esse negócio tem ${pros} profissionais ativos e o plano ${plan.name} permite ${plan.max_professionals}. Escolha um plano maior ou desative profissionais antes.`);
     const now = clock.now();
     const paidEnd = s.current_period_end && new Date(s.current_period_end) > now ? new Date(s.current_period_end) : now;

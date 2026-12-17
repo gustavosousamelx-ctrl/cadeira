@@ -226,7 +226,12 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, f: Record<string
     const d = await q.one('select id, booking_id, status, paid_at, amount_cents, method from booking_deposits where id = $1 for update', [id]);
     if (!d) throw notFound('Sinal não encontrado.');
     // reenvio do mesmo formulário de devolução: já foi feito
-    if (key && await q.one('select 1 from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key])) return;
+    const prev = key ? await q.one('select id, booking_id, amount_cents from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (prev) {
+      const whole = partial === undefined || String(partial).trim() === '';
+      if (prev.booking_id !== d.booking_id || (whole ? prev.id !== d.id : prev.amount_cents !== money(partial))) throw invalid(STALE);
+      return;
+    }
     if (d.status !== 'paid') throw invalid('Este sinal já foi devolvido.');
     const now = clock.now();
     const day = toLocal(new Date(d.paid_at), ctx.shop.timezone).date, today = toLocal(now, ctx.shop.timezone).date;
