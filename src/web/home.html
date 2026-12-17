@@ -10,7 +10,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750;800;900&display=swap" rel="stylesheet">
 
   <style>
     /* --------------------------------------------------
@@ -30,7 +30,7 @@
       --red-dark: #B51E16;
       --red-light: #FF786B;
       --sans: "DM Sans", system-ui, sans-serif;
-      --display: "Bricolage Grotesque", "DM Sans", sans-serif;
+      --display: "DM Sans", system-ui, sans-serif;
       --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       --gutter: clamp(20px, 5.5vw, 72px);
       --max: 1216px;
@@ -1756,6 +1756,9 @@
     .cards { margin-top: 18px; }
     .card .c-total { padding: 10px 12px; border-radius: 10px; background: var(--paper); font-weight: 700; font-size: 15px; }
     .card .c-total:empty { display: none; }
+    /* títulos na DM Sans (pedido do dono, 17/12): pesada e um pouco apertada */
+    h1, h2, h3 { font-weight: 800 !important; letter-spacing: -.04em !important; }
+    .plan-name, .card h3, .nc h3, .start h3 { letter-spacing: -.02em !important; }
   </style>
 </head>
 
