@@ -53,7 +53,7 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     assert.match(page.text, /Sinal/); assert.match(page.text, /Falta receber na comanda: <b>R\$\s?60,00/);
     assert.match(page.text, /Sinal de R\$\s?20,00 \(Pix\)/); // fica no histórico do horário
     const wed = await E.req(`/app/s/kappa/caixa?date=${WED}`, { cookie: A.cookie });
-    assert.match(wed.text, /Sinais recebidos/); assert.match(wed.text, /inclui R\$\s?20,00 de sinais/);
+    assert.match(wed.text, /<h2>Sinais<\/h2>/); assert.match(wed.text, /inclui R\$\s?20,00 de sinais/);
   });
 
   test('fechamento de sábado: realizado 215, recebido 195, gaveta 100, comissão 74', async () => {
@@ -156,6 +156,44 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     ]);
     const r = await E.db.tenant(shop.id, (q: any) => q.one(`select (select status from booking_deposits where id = $1) dep, (select deposit_cents from sales where booking_id = $2 and status = 'paid') used`, [dep.id, nb]));
     if (r.used) assert.equal(r.dep, 'paid', 'sinal descontado na comanda não pode estar devolvido');
+  });
+
+  test('formulário enviado duas vezes não lança em dobro (sinal e gaveta)', async () => {
+    clock.now = () => T('2026-12-04', '16:20');
+    const nb = (await createBooking(E.db, shop, { serviceIds: [svc.corte], professionalId: pro, startsAt: T('2026-12-05', '10:00').toISOString(), name: 'Cliente I', phone: '11900000009' }, { kind: 'staff', ctx })).booking.id;
+    const k1 = '6f1c2a40-0000-4000-8000-000000000001', k2 = '6f1c2a40-0000-4000-8000-000000000002';
+    for (let i = 0; i < 2; i++) {
+      await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: nb, amount: '30', method: 'pix', requestKey: k1 } });
+      await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'sangria', amount: '40', requestKey: k2 } });
+    }
+    const n = await E.db.tenant(shop.id, async (q: any) => [(await q.one('select count(*)::int c from booking_deposits where booking_id = $1', [nb])).c, (await q.one(`select count(*)::int c from cash_moves where request_key = $1`, [k2])).c]);
+    assert.deepEqual(n, [1, 1]);
+    const page = await E.req(`/app/s/kappa/reserva/${nb}`, { cookie: A.cookie });
+    assert.match(page.text, /name="requestKey" value="[0-9a-f-]{36}"/);
+  });
+
+  test('sinal em Pix devolvido depois do caixa do dia fechado: sai do Pix de hoje, não da gaveta, e o dia fechado não muda', async () => {
+    clock.now = () => T('2026-12-04', '20:00');
+    const dep = await E.db.tenant(shop.id, (q: any) => q.one(`select d.id, d.booking_id from booking_deposits d join bookings b on b.id = d.booking_id join customers c on c.id = b.customer_id where c.name = 'Cliente I'`));
+    const before = await E.req('/app/s/kappa/caixa?date=2026-12-04', { cookie: A.cookie });
+    const totalBefore = /Recebido no dia<\/span><b>([^<]+)</.exec(before.text)![1];
+    const expected = /Dinheiro esperado na gaveta<\/span><b class="big-num">R\$\s?([\d.,]+)/.exec(before.text)![1];
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/fechar', { cookie: A.cookie, form: { day: '2026-12-04', counted: expected, note: '' } })), /cash_closed/);
+    clock.now = () => T('2026-12-05', '09:00');
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'abertura', amount: '50' } });
+    const r = await E.req(`/app/s/kappa/caixa/sinal/${dep.id}/devolver`, { cookie: A.cookie, form: { bookingId: dep.booking_id, reason: 'desistiu' } });
+    assert.match(flashOf(r), /deposit_void/);
+    const row = await E.db.tenant(shop.id, (q: any) => q.one('select status, refunded_at from booking_deposits where id = $1', [dep.id]));
+    assert.equal(row.status, 'refunded'); assert.ok(row.refunded_at);
+    // o dia fechado continua igual
+    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-04', { cookie: A.cookie })).text, new RegExp('Recebido no dia</span><b>' + totalBefore.replace(/[$.]/g, (c) => '\\' + c)));
+    // hoje: Pix −30, gaveta só com o troco
+    const today = await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie });
+    assert.match(today.text, /Devolução do sinal de 04\/12/);
+    assert.match(today.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?50,00/);
+    assert.match(today.text, /Saíram R\$\s?30,00 em devoluções de sinais/);
+    // e o sinal não fica mais como "ficou com a casa", nem é descontado numa comanda
+    assert.equal((await E.db.tenant(shop.id, (q: any) => q.one(`select coalesce(sum(amount_cents),0)::int v from booking_deposits where booking_id = $1 and status = 'paid'`, [dep.booking_id]))).v, 0);
   });
 });
 

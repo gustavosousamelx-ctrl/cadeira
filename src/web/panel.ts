@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { h, raw, doc, ICON, LOGO, Safe, flash } from './html.ts';
 import type { Ctx } from '../domain/accounts.ts';
 import { can, roleLabel, type Role } from '../domain/accounts.ts';
@@ -266,7 +267,7 @@ function depositCard(ctx: Ctx, b: any) {
     ${paid.length ? h`<ul class="rows">${paid.map((d: any) => h`<li class="row"><span class="who"><b>${brl(d.amount_cents)}</b><small>${METHODS[d.method]} · ${shortDay(toLocal(new Date(d.paid_at), ctx.shop.timezone).date)}</small></span>
       ${can(ctx, 'sales.void') && !b.paidSale ? h`<details class="mini-void"><summary>Devolver</summary><form method="post" action="${base}/caixa/sinal/${d.id}/devolver"><input type="hidden" name="bookingId" value="${b.id}"><input class="input sm" name="reason" placeholder="Motivo" maxlength="140" aria-label="Motivo da devolução"><button class="btn sm danger">Confirmar devolução</button></form></details>` : ''}</li>`)}</ul>
       <p class="hint">Falta receber na comanda: <b>${brl(Math.max(0, b.price_cents - sum))}</b>.</p>` : h`<p class="hint">O cliente pagou uma parte antes? Registre aqui. O valor entra no caixa de hoje e é descontado quando a comanda for fechada.</p>`}
-    ${open && sum < b.price_cents ? h`<form method="post" action="${base}/caixa/sinal" class="deposit-form"><input type="hidden" name="bookingId" value="${b.id}">
+    ${open && sum < b.price_cents ? h`<form method="post" action="${base}/caixa/sinal" class="deposit-form"><input type="hidden" name="bookingId" value="${b.id}"><input type="hidden" name="requestKey" value="${randomUUID()}">
       <div class="field"><label for="dv">Valor do sinal</label><div class="affix pre"><span>R$</span><input class="input" id="dv" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
       <div class="field"><label for="dm">Como pagou</label><select class="input" id="dm" name="method" required>${Object.entries(METHODS).map(([k, l]) => h`<option value="${k}">${l}</option>`)}</select></div>
       <button class="btn wide">Registrar sinal</button></form>` : ''}

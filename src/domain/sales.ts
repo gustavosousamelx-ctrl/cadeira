@@ -51,6 +51,8 @@ async function depositOf(q: Q, bookingId: string): Promise<number> {
 }
 
 const fmt = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+/** Chave do formulário (campo oculto requestKey): o mesmo envio repetido não lança duas vezes. */
+const formKey = (f: Record<string, any>) => { const k = String(f.requestKey ?? ''); return UUID.test(k) ? k : null; };
 const dayClosed = async (q: Q, day: string) => !!await q.one('select 1 from cash_closings where day = $1', [day]);
 
 export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
@@ -184,23 +186,31 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
   const amount = money(f.amount);
   if (amount <= 0) throw invalid('Informe o valor do sinal.');
   const now = clock.now();
+  const key = formKey(f);
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
+    const again = key ? await q.one('select id from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) return again.id as string;
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado. Registre o sinal amanhã.');
     const b = await q.one('select id, status, professional_id, price_cents from bookings where id = $1 for update', [bookingId]);
     if (!b || (!can(ctx, 'agenda.all') && b.professional_id !== ctx.professionalId)) throw notFound('Atendimento não encontrado.');
     if (!['pending', 'confirmed'].includes(b.status)) throw invalid('Só dá para registrar sinal em horário marcado que ainda não foi atendido.');
     const already = await depositOf(q, bookingId);
     if (already + amount > b.price_cents) throw invalid(`O sinal não pode passar do valor do horário (${fmt(b.price_cents)}). Já pago: ${fmt(already)}.`);
-    const d = await q.one(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, created_by) values ($1,$2,$3,$4,$5,$6) returning id`, [ctx.shop.id, bookingId, method, amount, now, ctx.user.id]);
+    const d = await q.one(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id`, [ctx.shop.id, bookingId, method, amount, now, ctx.user.id, key]);
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, bookingId, b.status, ctx.user.id, `Sinal de ${fmt(amount)} (${METHODS[method]})`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.created','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, bookingId, JSON.stringify({ deposit_id: d!.id, amount_cents: amount, method })]);
     return d!.id as string;
   });
 }
 
-/** Devolve (estorna) um sinal. Só antes do caixa do dia em que entrou ser fechado e antes da comanda do horário. */
+/**
+ * Devolve um sinal (antes da comanda do horário).
+ * Caixa do dia do sinal ainda aberto: o sinal é anulado e some daquele dia.
+ * Caixa daquele dia já fechado: o sinal continua lá e a devolução sai no caixa de hoje, pela mesma forma
+ * de pagamento (Pix devolvido não mexe na gaveta; dinheiro devolvido sai da gaveta).
+ */
 export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string) {
   must(ctx, 'sales.void');
   if (!UUID.test(id)) throw notFound();
@@ -208,13 +218,15 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string) 
     const d = await q.one('select id, booking_id, status, paid_at, amount_cents from booking_deposits where id = $1 for update', [id]);
     if (!d) throw notFound('Sinal não encontrado.');
     if (d.status !== 'paid') throw invalid('Este sinal já foi devolvido.');
-    const day = toLocal(new Date(d.paid_at), ctx.shop.timezone).date;
-    await lockCashDay(q, ctx.shop.id, day);
-    if (await dayClosed(q, day)) throw invalid('O caixa do dia em que o sinal entrou já foi fechado. Lance a devolução como despesa no caixa de hoje.');
+    const now = clock.now();
+    const day = toLocal(new Date(d.paid_at), ctx.shop.timezone).date, today = toLocal(now, ctx.shop.timezone).date;
+    for (const x of [...new Set([day, today])].sort()) await lockCashDay(q, ctx.shop.id, x);
+    const late = await dayClosed(q, day);
+    if (late && await dayClosed(q, today)) throw invalid('O caixa de hoje já foi fechado. Devolva o sinal amanhã.');
     // trava o horário como a comanda faz: devolver o sinal e fechar a comanda ao mesmo tempo não podem passar os dois
     const b = await q.one('select status from bookings where id = $1 for update', [d.booking_id]);
     if (await q.one(`select 1 from sales where booking_id = $1 and status = 'paid'`, [d.booking_id])) throw invalid('A comanda deste horário já foi fechada com o sinal. Estorne a comanda antes.');
-    await q.exec(`update booking_deposits set status = 'void', void_reason = $2 where id = $1`, [id, (reason || 'Devolvido').slice(0, 140)]);
+    await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4 where id = $1`, [id, (reason || 'Devolvido').slice(0, 140), late ? 'refunded' : 'void', late ? now : null]);
     await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `Sinal de ${fmt(d.amount_cents)} devolvido`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, reason: (reason || '').slice(0, 140) })]);
   });
@@ -242,12 +254,15 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
   if (amount <= 0) throw invalid('Informe o valor.');
   const note = String(f.note ?? '').trim().slice(0, 120);
   if (kind === 'despesa' && note.length < 2) throw invalid('Diga com o que foi a despesa (ex.: material de limpeza).');
+  const key = formKey(f);
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(clock.now(), ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
+    const again = key ? await q.one('select id from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
+    if (again) return again.id as string;
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado.');
     if (kind === 'abertura' && await q.one(`select 1 from cash_moves where day = $1 and kind = 'abertura' and status = 'ok'`, [day])) throw invalid('O troco inicial de hoje já foi lançado. Para colocar mais dinheiro, use "Reforço de troco".');
-    const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by) values ($1,$2,$3,$4,$5,$6) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id]);
+    const m = await q.one('insert into cash_moves (shop_id, day, kind, amount_cents, note, created_by, request_key) values ($1,$2,$3,$4,$5,$6,$7) returning id', [ctx.shop.id, day, kind, amount, note, ctx.user.id, key]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'cash.move','cash',$3,$4)`, [ctx.shop.id, ctx.user.id, m!.id, JSON.stringify({ day, kind, amount_cents: amount })]);
     return m!.id as string;
   });
@@ -276,16 +291,19 @@ export async function voidCashMove(db: Db, ctx: Ctx, id: string) {
 async function drawer(q: Q, day: string, a: Date, b: Date) {
   const pay = await q.all(`select p.method, sum(p.amount_cents)::int v from sales s join sale_payments p on p.sale_id = s.id
     where s.status = 'paid' and s.paid_at >= $1 and s.paid_at < $2 group by 1`, [a, b]);
-  const dep = await q.all(`select method, sum(amount_cents)::int v from booking_deposits where status = 'paid' and paid_at >= $1 and paid_at < $2 group by 1`, [a, b]);
+  const dep = await q.all(`select method, sum(amount_cents)::int v from booking_deposits where status in ('paid','refunded') and paid_at >= $1 and paid_at < $2 group by 1`, [a, b]);
+  // sinais de outros dias devolvidos hoje saem pela mesma forma em que entraram
+  const ref = await q.all(`select method, sum(amount_cents)::int v from booking_deposits where status = 'refunded' and refunded_at >= $1 and refunded_at < $2 group by 1`, [a, b]);
   const mv = await q.all(`select kind, sum(amount_cents)::int v from cash_moves where day = $1 and status = 'ok' group by 1`, [day]);
   const byMethod: Record<string, number> = {};
   for (const r of [...pay, ...dep]) byMethod[r.method] = (byMethod[r.method] ?? 0) + r.v;
-  const deposits = dep.reduce((s, r) => s + r.v, 0);
+  for (const r of ref) byMethod[r.method] = (byMethod[r.method] ?? 0) - r.v;
+  const deposits = dep.reduce((s, r) => s + r.v, 0), refunds = ref.reduce((s, r) => s + r.v, 0);
   const m = (k: string) => mv.find((r) => r.kind === k)?.v ?? 0;
   const opening = m('abertura'), reinforce = m('reforco'), expenses = m('despesa'), withdrawals = m('sangria');
   const cashIn = byMethod.dinheiro ?? 0;
   return {
-    byMethod, deposits, total: Object.values(byMethod).reduce((x, y) => x + y, 0),
+    byMethod, deposits, refunds, total: Object.values(byMethod).reduce((x, y) => x + y, 0),
     opening, reinforce, expenses, withdrawals, cashIn,
     expectedCash: opening + reinforce + cashIn - expenses - withdrawals,
   };
@@ -302,9 +320,10 @@ export async function cashDay(db: Db, ctx: Ctx, day: string) {
         (select string_agg(distinct p.name, ', ') from sale_items i join professionals p on p.id = i.professional_id where i.sale_id = s.id) pros,
         (select json_agg(json_build_object('method', m.method, 'amount', m.amount_cents)) from sale_payments m where m.sale_id = s.id) pays
       from sales s left join customers c on c.id = s.customer_id where s.paid_at >= $1 and s.paid_at < $2 order by s.paid_at desc`, [a, b]);
-    const deposits = await q.all(`select d.id, d.booking_id, d.method, d.amount_cents, d.paid_at, d.status, d.void_reason, c.name customer, b.starts_at
+    const deposits = await q.all(`select d.id, d.booking_id, d.method, d.amount_cents, d.paid_at, d.status, d.void_reason, d.refunded_at, c.name customer, b.starts_at,
+        (d.refunded_at >= $1 and d.refunded_at < $2 and not (d.paid_at >= $1 and d.paid_at < $2)) refund_only
       from booking_deposits d join bookings b on b.id = d.booking_id join customers c on c.id = b.customer_id
-      where d.paid_at >= $1 and d.paid_at < $2 order by d.paid_at desc`, [a, b]);
+      where (d.paid_at >= $1 and d.paid_at < $2) or (d.refunded_at >= $1 and d.refunded_at < $2) order by d.paid_at desc`, [a, b]);
     const moves = await q.all(`select id, kind, amount_cents, note, status, created_at from cash_moves where day = $1 order by created_at`, [day]);
     const dr = await drawer(q, day, a, b);
     const { byMethod, total } = dr;
@@ -354,7 +373,8 @@ export async function monthReport(db: Db, ctx: Ctx, month: string, onlyPro?: str
     // formas de pagamento do mês: comandas + sinais recebidos no mês
     const pays = onlyPro ? [] : await q.all(`select method, sum(v)::int v from (
         select m.method, m.amount_cents v from sale_payments m join sales s on s.id = m.sale_id where s.status = 'paid' and s.paid_at >= $1 and s.paid_at < $2
-        union all select method, amount_cents from booking_deposits where status = 'paid' and paid_at >= $1 and paid_at < $2) x group by 1 order by 2 desc`, [a, b]);
+        union all select method, amount_cents from booking_deposits where status in ('paid','refunded') and paid_at >= $1 and paid_at < $2
+        union all select method, -amount_cents from booking_deposits where status = 'refunded' and refunded_at >= $1 and refunded_at < $2) x group by 1 order by 2 desc`, [a, b]);
     // sinais que ficaram com a casa: horário cancelado ou falta, sem devolução (entram no recebido, não no faturamento de serviços)
     const kept = onlyPro ? 0 : (await q.one(`select coalesce(sum(d.amount_cents),0)::int v from booking_deposits d join bookings bo on bo.id = d.booking_id where d.status = 'paid' and d.paid_at >= $1 and d.paid_at < $2 and bo.status in ('cancelled','no_show')`, [a, b]))!.v;
     const bk = await q.one(`select count(*) filter (where status = 'completed')::int done, count(*) filter (where status = 'no_show')::int noshow from bookings where starts_at >= $1 and starts_at < $2 ${onlyPro ? 'and professional_id = $3' : ''}`, P);

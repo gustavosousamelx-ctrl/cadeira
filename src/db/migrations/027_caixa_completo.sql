@@ -12,9 +12,12 @@ create table cash_moves (
   note text not null default '' check (length(note) <= 120),
   status text not null default 'ok' check (status in ('ok','void')),
   created_by uuid references users(id) on delete set null,
+  request_key text check (request_key is null or length(request_key) between 8 and 80),
   created_at timestamptz not null default now()
 );
 create index cash_moves_day_idx on cash_moves(shop_id, day);
+-- o mesmo formulário enviado duas vezes (dois toques, internet lenta) não lança duas vezes
+create unique index cash_moves_request_key on cash_moves(created_by, request_key) where request_key is not null;
 
 create table booking_deposits (
   id uuid primary key default gen_random_uuid(),
@@ -23,14 +26,21 @@ create table booking_deposits (
   method text not null check (method in ('pix','dinheiro','debito','credito','outro')),
   amount_cents integer not null check (amount_cents > 0 and amount_cents <= 10000000),
   paid_at timestamptz not null,
-  status text not null default 'paid' check (status in ('paid','void')),
+  -- void: anulado com o caixa do dia ainda aberto (some daquele dia).
+  -- refunded: devolvido depois que o caixa do dia do sinal fechou; continua no dia em que entrou
+  -- e sai no dia da devolução (refunded_at), pela mesma forma de pagamento.
+  status text not null default 'paid' check (status in ('paid','void','refunded')),
   void_reason text,
+  refunded_at timestamptz,
+  request_key text check (request_key is null or length(request_key) between 8 and 80),
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now(),
   foreign key (shop_id, booking_id) references bookings(shop_id, id) on delete cascade
 );
 create index booking_deposits_booking_idx on booking_deposits(booking_id);
 create index booking_deposits_day_idx on booking_deposits(shop_id, paid_at);
+create index booking_deposits_refund_idx on booking_deposits(shop_id, refunded_at) where refunded_at is not null;
+create unique index booking_deposits_request_key on booking_deposits(created_by, request_key) where request_key is not null;
 
 -- quanto do total da comanda já tinha sido pago como sinal (os pagamentos do dia somam total − sinal)
 alter table sales add column deposit_cents integer not null default 0 check (deposit_cents >= 0);
