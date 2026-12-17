@@ -10,7 +10,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750;800;900&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,600..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap" rel="stylesheet">
 
   <style>
     /* --------------------------------------------------
@@ -30,7 +30,7 @@
       --red-dark: #B51E16;
       --red-light: #FF786B;
       --sans: "DM Sans", system-ui, sans-serif;
-      --display: "Fraunces", Georgia, serif;
+      --display: "Bricolage Grotesque", "DM Sans", sans-serif;
       --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       --gutter: clamp(20px, 5.5vw, 72px);
       --max: 1216px;
@@ -71,7 +71,7 @@
       font-family: var(--display);
       font-weight: 680;
       font-optical-sizing: auto;
-      letter-spacing: -.05em;
+      letter-spacing: -.035em;
       line-height: 1.04;
       text-wrap: balance;
     }
@@ -332,9 +332,9 @@
       margin-top: 18px;
       font-size: clamp(38px, 12.25vw, 73px);
       line-height: 1.015;
-      letter-spacing: -.06em;
+      letter-spacing: -.035em;
       font-weight: 720;
-      font-variation-settings: "opsz" 100;
+      font-variation-settings: "opsz" 96;
     }
 
     .hero h1 > span {
@@ -1059,7 +1059,7 @@
       white-space: nowrap;
       font-size: clamp(22px, 5.9vw, 34px);
       font-weight: 800;
-      letter-spacing: -.06em;
+      letter-spacing: -.035em;
       font-variant-numeric: tabular-nums;
       line-height: 1;
     }
@@ -1668,6 +1668,8 @@
         transition: none !important;
       }
     }
+    /* títulos em Bricolage Grotesque (sem itálico de verdade): sem inclinação falsa */
+    .hero h1 em, h1 em, h2 em { font-style: normal; }
   </style>
 </head>
 
