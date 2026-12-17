@@ -1,4 +1,4 @@
-import { h, doc, LOGO, Safe, flash, ICON, ASSET_V } from './html.ts';
+import { h, doc, LOGO, Safe, flash, ICON, ASSET_V, MODO_BTN } from './html.ts';
 import { readFileSync } from 'node:fs';
 import { PLATFORM, brl, normalizeSlug } from '../lib/core.ts';
 import { NICHES, NICHE, words, isNiche, type Niche } from '../domain/niches.ts';
@@ -12,7 +12,7 @@ function shell(title: string, main: Safe, o: { desc?: string; user?: boolean; ho
     <a class="brand" href="/" aria-label="${PLATFORM.name}, início">${LOGO}<span>${PLATFORM.name}</span></a>
     <nav aria-label="Principal">
       <a class="hide-sm" href="${o.home ? '' : '/'}#rotina">Como funciona</a><a href="/planos">Preços</a><a class="hide-md" href="/exemplo">Barbearia de exemplo</a>
-      ${o.user ? h`<a class="btn red sm" href="/app">Meu painel</a>` : h`<a href="/entrar">Entrar</a><a class="btn red sm" href="/criar-conta">Testar grátis</a>`}
+      ${MODO_BTN}${o.user ? h`<a class="btn red sm" href="/app">Meu painel</a>` : h`<a href="/entrar">Entrar</a><a class="btn red sm" href="/criar-conta">Testar grátis</a>`}
     </nav>
   </div></header>
   <div id="conteudo">${main}</div>
@@ -521,7 +521,7 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
     return `<li class="nc"><a href="/${n}"><h3>${esc(title)}</h3>
       <ul class="nc-svc">${x.services.slice(0, 3).map(([name, , d, c]) => `<li><span>${esc(name)}</span><small>${min(d)}</small><b>${esc(brl(c))}</b></li>`).join('')}</ul>
       <p class="nc-note"><small>${esc(label)}</small>“${esc(note)}”</p>
-      <span class="nc-go">Ver a página para ${esc(x.shop)} →</span></a></li>`; };
+      <span class="nc-go">Conhecer o Cadeira para ${esc(title.toLowerCase())} →</span></a></li>`; };
   const niches = `<section class="other-niches" aria-labelledby="nichos-t"><div class="wrap"><h2 id="nichos-t">Não é barbearia?</h2><p class="on-lede">O mesmo sistema, com as palavras e os serviços do seu ramo. Você já começa com estes serviços prontos no cadastro, anota o que cada cliente prefere e muda o que quiser.</p><ul class="nc-grid">${NICHES.filter((n) => n !== 'barbearia').map(nicheCard).join('')}</ul></div></section>`;
   const td = o.trialDays || 14;
   const start = `<section class="start" aria-labelledby="comecar-t"><div class="wrap"><h2 id="comecar-t">Começa hoje, atende amanhã.</h2><ol>
@@ -540,7 +540,7 @@ export function homePage(o: { trialDays: number; user: boolean; plans: any[]; bi
     ['Os dados dos meus clientes são de quem?', 'Da sua barbearia. Quando um cliente pedir, você exporta ou apaga os dados dele pelo painel, como prevê a LGPD.'],
   ];
   const faq = `<section class="faq" aria-labelledby="faq-t"><div class="wrap"><h2 id="faq-t">Perguntas de quem está pensando em testar</h2><div class="faq-list">${QA.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></div></section>`;
-  const roles = `<section class="roles" aria-labelledby="acessos-t"><div class="wrap"><h2 id="acessos-t">Cada um entra com o próprio acesso.</h2><p class="r-lede">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. Quem não tem permissão não abre a tela, nem digitando o endereço.</p><div class="r-scroll" tabindex="0" role="region" aria-label="O que cada função vê"><table><thead><tr><th scope="col">O que vê</th><th scope="col">Dono</th><th scope="col">Gerente</th><th scope="col">Recepção</th><th scope="col">Barbeiro</th></tr></thead><tbody>${ROLES_TABLE.map(([what, ...cells]) => `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td${c === 'Não' ? ' class="no"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></section>`;
+  const roles = `<section class="roles" aria-labelledby="acessos-t"><div class="wrap"><h2 id="acessos-t">Cada um entra com o próprio acesso.</h2><p class="r-lede">O barbeiro vê a agenda e a comissão dele. A recepção cuida da agenda e do caixa. O dono vê tudo. Quem não tem permissão não abre a tela, nem digitando o endereço.</p><p class="r-hint" aria-hidden="true">Arraste a tabela para o lado →</p><div class="r-scroll" tabindex="0" role="region" aria-label="O que cada função vê"><table><thead><tr><th scope="col">O que vê</th><th scope="col">Dono</th><th scope="col">Gerente</th><th scope="col">Recepção</th><th scope="col">Barbeiro</th></tr></thead><tbody>${ROLES_TABLE.map(([what, ...cells]) => `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td${c === 'Não' ? ' class="no"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></section>`;
   const closing = `<section class="closing-band" aria-labelledby="fim-t"><div class="wrap"><h2 id="fim-t">Monte hoje a agenda de amanhã.</h2><div><p>Crie a conta, confira os serviços e horários que já vêm sugeridos e publique a página quando estiver do seu jeito.</p><a href="/criar-conta">Criar minha barbearia →</a></div></div></section>`;
   html = html.replace('<footer class="footer">', roles + '\n' + start + '\n' + faq + '\n' + niches + '\n' + closing + '\n  <footer class="footer">')
     .replace('</body>', '<script src="/static/precos.js" defer></script>\n</body>')

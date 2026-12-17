@@ -70,3 +70,10 @@ html[data-modo="escuro"]{
   --ok:#4CC38A; --ok-soft:#13291E; --warn:#E3A33B; --warn-soft:#2E2211; --danger:#FF7A6E; --danger-soft:#33140F; --info:#86A9F5; --info-soft:#152137;
   --bg:#121110; --bg2:#1C1A18; color-scheme:dark;
 }
+.modo-top{width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--line2);background:transparent;color:inherit;display:inline-grid;place-items:center;cursor:pointer;flex:none}
+.modo-top svg{width:18px;height:18px}
+.modo-top:hover{background:var(--sunk)}
+.modo-top:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mtop .modo-top{margin-left:auto;border-color:rgba(255,255,255,.25);color:#fff}
+.mtop .modo-top:hover{background:rgba(255,255,255,.1)}
+.modo-side svg{width:18px;height:18px;flex:none}

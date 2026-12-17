@@ -1,4 +1,4 @@
-@import url("base.css?v=8");
+@import url("base.css?v=9");
 /* Página inicial nova (prévia em /novo). Noite de barbearia: preto quente, osso, vermelho de cadeira.
    Títulos em Syne (larga, de letreiro), texto em Plus Jakarta Sans. Sem sombras difusas nem gradientes coloridos. */
 @font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/jakarta.woff2") format("woff2")}
