@@ -412,10 +412,8 @@ export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number
 export function homeNovo(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
   const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity);
   const perPro = o.plans.some((p: any) => p.per_professional), hasFrom = Number.isFinite(fromPrice), priced = o.plans.some((p) => p.price_cents > 0);
-  const band = ['Agenda', 'Lembrete', 'Comanda', 'Caixa', 'Comissão'];
-  const bandRow = h`${band.map((w) => h`<span>${w}</span><i></i>`)}`;
   const day: [string, string, string, Safe][] = [
-    ['08:00', 'Abre o painel e já sabe quem é o próximo.', 'A linha do dia de cada barbeiro, com pausas, folgas e o próximo horário livre para encaixar quem chega sem marcar.',
+    ['14:20', 'Bate o olho e já sabe quem é o próximo.', 'A linha do dia de cada barbeiro, com pausas, folgas e o próximo horário livre para encaixar quem chega sem marcar.',
       shot({ src: 'demo-hoje.jpg', w: 2096, h: 1252, alt: 'Tela Hoje do painel com o próximo cliente e a linha do dia de cada barbeiro', mob: { src: 'demo-hoje-celular.jpg', w: 780, h: 1688 } })],
     ['15:00', 'Atendeu, fechou a comanda.', 'Serviço extra, pomada, desconto e pagamento em Pix, dinheiro com troco, débito, crédito ou dividido em dois.',
       shot({ src: 'demo-comanda.jpg', w: 682, h: 864, alt: 'Comanda de um corte de 45 reais com as formas de pagamento' })],
@@ -446,12 +444,12 @@ export function homeNovo(o: { trialDays: number; user: boolean; plans: any[]; bi
       </div>
     </div></section>
 
-    <div class="n-band" aria-hidden="true"><div class="n-band-track">${bandRow}${bandRow}${bandRow}${bandRow}</div></div>
+    <div class="n-band" aria-hidden="true"></div>
 
     <section class="n-day" id="dia"><div class="n-wrap">
       <p class="n-kicker">Um dia na barbearia</p>
       <h2>Do primeiro corte ao caixa fechado.</h2>
-      <ol class="n-timeline">${day.map(([hour, title, text, img]) => h`<li><div class="n-hour">${hour}</div><div class="n-step"><h3>${title}</h3><p>${text}</p><figure class="n-shot">${img}</figure></div></li>`)}</ol>
+      <ol class="n-timeline">${day.map(([hour, title, text, img]) => h`<li><div class="n-hour">${hour.slice(0, 2)}<em>:</em>${hour.slice(3)}</div><div class="n-step"><h3>${title}</h3><p>${text}</p><figure class="n-shot">${img}</figure></div></li>`)}</ol>
     </div></section>
 
     <section class="n-prices" id="precos"><div class="n-wrap">

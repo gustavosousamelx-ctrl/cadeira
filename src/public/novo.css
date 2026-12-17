@@ -143,3 +143,33 @@ body.novo{
   .n-final h2{font-size:clamp(34px,11vw,56px)}
   .n-day h2,.n-prices h2,.n-plain h2{font-size:clamp(26px,8vw,36px)}
 }
+/* rodada 2 (Gemini + Grok): menos truques ao mesmo tempo, título que se lê, papel com peso */
+.n-hero h1{text-transform:none;letter-spacing:-.03em;line-height:1}
+.n-band{transform:none;margin:0}
+.n-band-track{padding:11px 0;gap:22px;animation-duration:40s}
+.n-band span{font-family:var(--f);font-size:13px;font-weight:700;letter-spacing:.18em}
+.n-band i{width:6px;height:6px}
+.n-hour{color:var(--n-ink);-webkit-text-stroke:0;font-size:clamp(48px,5.6vw,72px)}
+.n-hour em{color:var(--n-red)}
+.n-timeline li:hover .n-hour{color:var(--n-ink)}
+.n-ticket{box-shadow:5px 6px 0 #000;transform:rotate(-5deg)}
+@media (max-width:560px){
+  .n-hero h1{font-size:clamp(30px,9.4vw,40px)}
+  .n-ticket{left:auto;right:-14px;bottom:20px;width:190px}
+  .n-stage{margin-right:14px}
+  .n-hour{font-size:48px}
+  .n-timeline li{padding:30px 0}
+  .n-day{padding-top:72px}
+}
+@media (max-width:560px){
+  .n-shot{max-height:520px;-webkit-mask:linear-gradient(#000 80%,#0000);mask:linear-gradient(#000 80%,#0000)}
+}
+/* rodada 3 (ChatGPT): título menos gritado, comanda de impressora térmica, divisória de agenda no lugar da faixa */
+.n-hero h1{font-weight:700;letter-spacing:-.04em;line-height:1.04}
+.n-hero h1 em{font-weight:800;text-transform:uppercase;letter-spacing:-.02em}
+.n-ticket{font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;border-radius:0}
+.n-ticket b{color:#B5261C;border:1.5px solid;padding:0 4px;white-space:nowrap}
+.n-ticket small{color:#65584C;font-family:var(--f)}
+.n-phone{aspect-ratio:auto}
+.n-band{height:6px;background:repeating-linear-gradient(90deg,var(--n-red) 0 42px,transparent 42px 48px)}
+@media (min-width:861px){.n-hero h1{font-size:clamp(44px,4.6vw,66px)}}
