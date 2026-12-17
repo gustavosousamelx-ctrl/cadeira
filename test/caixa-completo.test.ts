@@ -1,0 +1,154 @@
+// Caixa completo: sinal pago antes, troco inicial, despesa e sangria.
+// Usa o "fechamento de sábado" da auditoria (valores fictícios) e confere cada número à mão.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { env, firstIds, THU, NOW, planosComLimite } from './helpers.ts';
+import { createBooking } from '../src/domain/booking.ts';
+import { contextFor, publicShop } from '../src/domain/accounts.ts';
+import { clock, localToUtc } from '../src/lib/core.ts';
+
+const T = (date: string, hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return localToUtc(date, h * 60 + m, 'America/Sao_Paulo'); };
+const WED = '2026-12-02';
+const flashOf = (r: any) => Buffer.from((r.cookies.find((c: string) => c.startsWith('f=')) ?? 'f=').split(';')[0].slice(2), 'base64url').toString();
+const back = { referer: 'http://localhost/app/s/kappa/caixa' };
+
+describe('caixa completo: sinal, troco, despesa e sangria', () => {
+  let E: any, A: any, shop: any, ids: any, ctx: any, pro = '', barberCookie = '';
+  const bk: Record<string, string> = {};
+  const svc: Record<string, string> = {};
+  before(async () => {
+    E = await env(); await planosComLimite(E.db); A = await E.signupShop('kappa');
+    shop = (await publicShop(E.db, 'kappa'))!; ids = await firstIds(E.db, shop.id); pro = ids.pros[0].id;
+    await E.req(`/app/s/kappa/equipe/${pro}`, { cookie: A.cookie, form: { name: 'Dono kappa', title: '', commission: '40' } });
+    // três serviços com os preços do caso: corte 50, combo 80, serviço 60
+    await E.db.tenant(shop.id, async (q: any) => {
+      const s = await q.all('select id from services order by sort limit 3');
+      for (const [i, cents] of [[0, 5000], [1, 8000], [2, 6000]] as const) await q.exec('update services set price_cents = $2, duration_min = 30 where id = $1', [s[i]!.id, cents]);
+      svc.corte = s[0].id; svc.combo = s[1].id; svc.servico = s[2].id;
+    });
+    await E.req('/app/s/kappa/equipe', { cookie: A.cookie, form: { name: 'Bia Navalha', title: '', commission: '40' } });
+    const bia = (await firstIds(E.db, shop.id)).pros.find((p: any) => p.name === 'Bia Navalha')!.id;
+    await E.req('/app/s/kappa/equipe/acesso', { cookie: A.cookie, form: { professionalId: bia, role: 'barber', name: 'Bia Navalha', email: 'bia@kappa.com', password: 'provisoria-123' } });
+    barberCookie = await E.loginAs('bia@kappa.com', 'provisoria-123');
+    const owner: any = await E.db.system((q: any) => q.one(`select id from users where email = 'kappa@teste.com.br'`));
+    ctx = await contextFor(E.db, owner, 'kappa');
+    const mk = async (k: string, service: string, at: string, name: string, phone: string) => {
+      bk[k] = (await createBooking(E.db, shop, { serviceIds: [service], professionalId: pro, startsAt: T(THU, at).toISOString(), name, phone }, { kind: 'staff', ctx })).booking.id;
+    };
+    await mk('A', svc.corte, '09:00', 'Cliente A', '11900000001');
+    await mk('B', svc.combo, '10:00', 'Cliente B', '11900000002');
+    await mk('D', svc.servico, '11:00', 'Cliente D', '11900000004');
+  });
+  after(() => { clock.now = () => NOW; return E.db.close(); });
+
+  test('sinal: entra no caixa do dia em que foi pago, com limite e permissões', async () => {
+    const over = await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: bk.B, amount: '90', method: 'pix' }, headers: back });
+    assert.match(flashOf(over), /não pode passar do valor do horário/);
+    const ok = await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: bk.B, amount: '20,00', method: 'pix' } });
+    assert.equal(ok.status, 303); assert.equal(ok.location, `/app/s/kappa/reserva/${bk.B}`); assert.match(flashOf(ok), /deposit/);
+    // barbeira não registra sinal em horário de outro profissional
+    const foreign = await E.req('/app/s/kappa/caixa/sinal', { cookie: barberCookie, form: { bookingId: bk.B, amount: '5', method: 'pix' } });
+    assert.equal(foreign.status, 404);
+    const page = await E.req(`/app/s/kappa/reserva/${bk.B}`, { cookie: A.cookie });
+    assert.match(page.text, /Sinal/); assert.match(page.text, /Falta receber na comanda: <b>R\$\s?60,00/);
+    assert.match(page.text, /Sinal de R\$\s?20,00 \(Pix\)/); // fica no histórico do horário
+    const wed = await E.req(`/app/s/kappa/caixa?date=${WED}`, { cookie: A.cookie });
+    assert.match(wed.text, /Sinais recebidos/); assert.match(wed.text, /inclui R\$\s?20,00 de sinais/);
+  });
+
+  test('fechamento de sábado: realizado 215, recebido 195, gaveta 100, comissão 74', async () => {
+    clock.now = () => T(THU, '18:00');
+    // barbeira não mexe na gaveta
+    assert.equal((await E.req('/app/s/kappa/caixa/movimento', { cookie: barberCookie, form: { kind: 'sangria', amount: '10' } })).status, 403);
+    // abertura com R$ 100 (uma vez só)
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'abertura', amount: '100' } })), /cash_move/);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'abertura', amount: '50' }, headers: back })), /troco inicial de hoje já foi lançado/);
+    // A: corte 50 com desconto de 5, dinheiro
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: bk.A, discount: '5', method1: 'dinheiro' } })), /sale/);
+    // B: combo 80 com sinal de 20 ontem: pagar 80 é recusado, pagar 60 no Pix fecha
+    const wrong = await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: bk.B, method1: 'pix', amount1: '80' }, headers: back });
+    assert.match(flashOf(wrong), /igual ao que falta receber/);
+    const checkout = await E.req(`/app/s/kappa/caixa/comanda?booking=${bk.B}`, { cookie: A.cookie });
+    assert.match(checkout.text, /Sinal já pago/); assert.match(checkout.text, /data-deposit="2000"/);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: bk.B, method1: 'pix' } })), /sale/);
+    // C: produto 30 no cartão (venda avulsa, sem comissão)
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { professionalId: pro, productName: ['Pomada', ''], productPrice: ['30', ''], method1: 'credito' } })), /sale/);
+    // D: serviço 60, 40 no cartão + 20 em dinheiro
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: bk.D, method1: 'debito', method2: 'dinheiro', amount2: '20' } })), /sale/);
+    // E: despesa 15 (precisa dizer o quê) e sangria 50
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '15' }, headers: back })), /Diga com o que foi/);
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '15', note: 'Água e café' } });
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'sangria', amount: '50', note: 'Guardado no cofre' } });
+    // um lançamento errado pode ser desfeito antes de fechar
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'reforco', amount: '999' } });
+    const wrongMove = await E.db.tenant(shop.id, (q: any) => q.one(`select id from cash_moves where kind = 'reforco'`));
+    assert.match(flashOf(await E.req(`/app/s/kappa/caixa/movimento/${wrongMove.id}/desfazer`, { cookie: A.cookie, form: {} })), /cash_move_void/);
+
+    // conferência independente, direto no banco
+    const n = await E.db.tenant(shop.id, async (q: any) => ({
+      realized: (await q.one(`select sum(total_cents)::int v from sales where status = 'paid'`)).v,
+      commission: (await q.one(`select sum(i.commission_cents)::int v from sale_items i join sales s on s.id = i.sale_id where s.status = 'paid'`)).v,
+      deposit: (await q.one(`select deposit_cents from sales where booking_id = $1`, [bk.B])).deposit_cents,
+      paidToday: (await q.all(`select p.method, sum(p.amount_cents)::int v from sale_payments p join sales s on s.id = p.sale_id group by 1 order by 1`)),
+    }));
+    assert.equal(n.realized, 21500);
+    assert.equal(n.commission, 7400); // 40% de (45 + 80 + 60); produto não entra
+    assert.equal(n.deposit, 2000);
+    assert.deepEqual(n.paidToday.map((r: any) => `${r.method}:${r.v}`), ['credito:3000', 'debito:4000', 'dinheiro:6500', 'pix:6000']);
+
+    const day = await E.req(`/app/s/kappa/caixa?date=${THU}`, { cookie: A.cookie });
+    assert.match(day.text, /Recebido no dia<\/span><b>R\$\s?195,00/);
+    assert.match(day.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?100,00/);
+    assert.match(day.text, /Sangria \(retirada\)/); assert.match(day.text, /Água e café/);
+
+    const close = await E.req('/app/s/kappa/caixa/fechar', { cookie: A.cookie, form: { day: THU, counted: '100,00', note: '' } });
+    assert.match(flashOf(close), /cash_closed/);
+    const c = await E.db.tenant(shop.id, (q: any) => q.one('select * from cash_closings where day = $1', [THU]));
+    assert.equal(c.total_cents, 19500); assert.equal(c.expected_cash_cents, 10000); assert.equal(c.counted_cash_cents, 10000);
+    assert.equal(c.opening_cents, 10000); assert.equal(c.moves_out_cents, 6500);
+    assert.match((await E.req(`/app/s/kappa/caixa?date=${THU}`, { cookie: A.cookie })).text, /Bateu certinho/);
+    // depois de fechado: nada entra nem sai da gaveta
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'despesa', amount: '5', note: 'Gelo' }, headers: back })), /já foi fechado/);
+  });
+
+  test('sinal não pode ser devolvido depois da comanda nem com o caixa do dia fechado', async () => {
+    const dep = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [bk.B]));
+    const r = await E.req(`/app/s/kappa/caixa/sinal/${dep.id}/devolver`, { cookie: A.cookie, form: { bookingId: bk.B, reason: 'desistiu' }, headers: back });
+    assert.match(flashOf(r), /comanda deste horário já foi fechada/);
+    // o financeiro do mês conta o sinal na forma de pagamento (Pix 20 + 60)
+    const fin = await E.req('/app/s/kappa/financeiro?mes=2026-12', { cookie: A.cookie });
+    assert.match(fin.text, /Pix<\/span><i[^>]*><\/i><b>R\$\s?80,00/);
+    assert.match(fin.text, /R\$\s?215,00/); // faturamento pelo valor cheio
+  });
+
+  test('sinal de horário cancelado pode ser devolvido enquanto o caixa do dia está aberto', async () => {
+    clock.now = () => T(THU, '18:30');
+    const extra = (await createBooking(E.db, shop, { serviceIds: [svc.corte], professionalId: pro, startsAt: localToUtc('2026-12-04', 600, 'America/Sao_Paulo').toISOString(), name: 'Cliente F', phone: '11900000006' }, { kind: 'staff', ctx })).booking.id;
+    // o caixa de hoje (quinta) está fechado: não recebe sinal novo
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: extra, amount: '10', method: 'dinheiro' }, headers: back })), /caixa de hoje já foi fechado/);
+    clock.now = () => T('2026-12-04', '08:00');
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: extra, amount: '10', method: 'dinheiro' } });
+    await E.req(`/app/s/kappa/reserva/${extra}/status`, { cookie: A.cookie, form: { to: 'cancelled', note: 'imprevisto' } });
+    const dep = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [extra]));
+    const r = await E.req(`/app/s/kappa/caixa/sinal/${dep.id}/devolver`, { cookie: A.cookie, form: { bookingId: extra, reason: 'cancelou' } });
+    assert.match(flashOf(r), /deposit_void/);
+    const day = await E.req('/app/s/kappa/caixa?date=2026-12-04', { cookie: A.cookie });
+    assert.match(day.text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?0,00/);
+  });
+});
+
+describe('mapa do site para o Google', () => {
+  let E: any;
+  before(async () => { E = await env(); await E.signupShop('lambda'); });
+  after(() => E.db.close());
+  test('sitemap lista páginas comerciais e só barbearias publicadas', async () => {
+    await E.db.system((q: any) => q.exec(`update shops set published = true where slug = 'lambda'`));
+    const r = await E.req('/sitemap.xml');
+    assert.equal(r.status, 200); assert.match(r.res.headers.get('content-type'), /xml/);
+    assert.match(r.text, /<loc>http:\/\/localhost\/planos<\/loc>/);
+    assert.match(r.text, /<loc>http:\/\/localhost\/b\/lambda<\/loc>/);
+    await E.db.system((q: any) => q.exec(`update shops set published = false where slug = 'lambda'`));
+    assert.doesNotMatch((await E.req('/sitemap.xml')).text, /\/b\/lambda/);
+    assert.match((await E.req('/robots.txt')).text, /Sitemap: http:\/\/localhost\/sitemap\.xml/);
+  });
+});

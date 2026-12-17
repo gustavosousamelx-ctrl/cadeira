@@ -3,6 +3,7 @@ import type { Ctx } from '../domain/accounts.ts';
 import { can, roleLabel, type Role } from '../domain/accounts.ts';
 import { NICHES, NICHE, words } from '../domain/niches.ts';
 import { STATUS_LABEL, TRANSITIONS, reviewable } from '../domain/booking.ts';
+import { METHODS } from '../domain/sales.ts';
 import { PRESETS, resolveTheme } from '../domain/themes.ts';
 import { PLATFORM, brl, fmtPhone, hhmm, addDays, toLocal, clock } from '../lib/core.ts';
 
@@ -238,6 +239,7 @@ export function bookingPage(ctx: Ctx, b: any, f: Flash) {
           ${early && next.includes('completed') ? h`<p class="hint">Atendido e falta ficam disponíveis a partir de ${L.date === nowL.date ? '' : shortDay(toLocal(opensAt, ctx.shop.timezone).date) + ' '}${hhmm(toLocal(opensAt, ctx.shop.timezone).minutes)}.</p>` : ''}
           ${next.includes('cancelled') ? h`<details class="danger-zone"><summary>Cancelar horário</summary><form method="post" action="${base}/reserva/${b.id}/status"><input type="hidden" name="to" value="cancelled"><label class="sr" for="cn">Motivo</label><input class="input sm" id="cn" name="note" maxlength="140" placeholder="Motivo (opcional)"><button class="btn danger wide">Confirmar cancelamento</button><p class="hint">O horário fica livre na agenda na hora.</p></form></details>` : ''}
         </section>` : ''}
+        ${b.cashOn ? depositCard(ctx, b) : ''}
         <section class="block"><h2>Cliente</h2>
           <div class="client"><span class="ava">${initials(b.customer)}</span><span class="who"><b>${b.customer}</b><small class="sel">${fmtPhone(b.phone)}</small></span></div>
           ${b.contact_name && b.contact_name !== b.customer ? h`<p class="hint">Nesta reserva informou o nome <b>${b.contact_name}</b>.</p>` : ''}
@@ -251,6 +253,24 @@ export function bookingPage(ctx: Ctx, b: any, f: Flash) {
         </section>
       </aside>
     </div>`, f, h`<a class="btn" href="${base}/agenda?date=${L.date}">${ICON.left} Agenda do dia</a>`);
+}
+
+/** Sinal (pago antes do atendimento): lista e formulário na tela do horário. */
+function depositCard(ctx: Ctx, b: any) {
+  const base = `/app/s/${ctx.shop.slug}`;
+  const paid = (b.deposits ?? []).filter((d: any) => d.status === 'paid');
+  const sum = paid.reduce((s: number, d: any) => s + d.amount_cents, 0);
+  const open = ['pending', 'confirmed'].includes(b.status) && !b.paidSale;
+  if (!paid.length && !open) return '';
+  return h`<section class="block"><h2>Sinal</h2>
+    ${paid.length ? h`<ul class="rows">${paid.map((d: any) => h`<li class="row"><span class="who"><b>${brl(d.amount_cents)}</b><small>${METHODS[d.method]} · ${shortDay(toLocal(new Date(d.paid_at), ctx.shop.timezone).date)}</small></span>
+      ${can(ctx, 'sales.void') && !b.paidSale ? h`<details class="mini-void"><summary>Devolver</summary><form method="post" action="${base}/caixa/sinal/${d.id}/devolver"><input type="hidden" name="bookingId" value="${b.id}"><input class="input sm" name="reason" placeholder="Motivo" maxlength="140" aria-label="Motivo da devolução"><button class="btn sm danger">Confirmar devolução</button></form></details>` : ''}</li>`)}</ul>
+      <p class="hint">Falta receber na comanda: <b>${brl(Math.max(0, b.price_cents - sum))}</b>.</p>` : h`<p class="hint">O cliente pagou uma parte antes? Registre aqui. O valor entra no caixa de hoje e é descontado quando a comanda for fechada.</p>`}
+    ${open && sum < b.price_cents ? h`<form method="post" action="${base}/caixa/sinal" class="deposit-form"><input type="hidden" name="bookingId" value="${b.id}">
+      <div class="field"><label for="dv">Valor do sinal</label><div class="affix pre"><span>R$</span><input class="input" id="dv" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
+      <div class="field"><label for="dm">Como pagou</label><select class="input" id="dm" name="method" required>${Object.entries(METHODS).map(([k, l]) => h`<option value="${k}">${l}</option>`)}</select></div>
+      <button class="btn wide">Registrar sinal</button></form>` : ''}
+  </section>`;
 }
 
 /* ---------- Mudar horário (equipe) ---------- */

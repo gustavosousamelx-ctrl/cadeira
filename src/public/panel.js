@@ -30,7 +30,8 @@
         price.setCustomValidity(hasName && !cents(price.value) ? 'Informe o preço do produto.' : '');
         if (hasName) total += cents(price.value);
       });
-      total = Math.max(0, total - cents(co.querySelector('#ds')?.value));
+      // sinal já pago sai do que falta receber (o servidor confere de novo)
+      total = Math.max(0, total - cents(co.querySelector('#ds')?.value) - Number(co.dataset.deposit || 0));
       co.querySelectorAll('[data-total]').forEach((e) => { e.textContent = brl(total); });
       const method = co.querySelector('input[name=method1]:checked')?.value;
       const method2 = co.querySelector('#m2'), amount2 = co.querySelector('#a2');

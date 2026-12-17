@@ -4,7 +4,7 @@ import type { Ctx } from '../domain/accounts.ts';
 import { can } from '../domain/accounts.ts';
 import { layout, dayLabel, chip, hoursEditor, initials, commissionExample, nicheForm } from './panel.ts';
 import { words } from '../domain/niches.ts';
-import { METHODS } from '../domain/sales.ts';
+import { METHODS, MOVES } from '../domain/sales.ts';
 import { PRESETS, resolveTheme } from '../domain/themes.ts';
 import { brl, fmtPhone, hhmm, toLocal, addDays, clock } from '../lib/core.ts';
 
@@ -22,11 +22,12 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
   const base = `/app/s/${ctx.shop.slug}`;
   const b = d.booking;
   const fixed = b ? b.items.reduce((s: number, i: any) => s + i.price_cents, 0) : 0;
+  const deposit = b?.deposit_cents ?? 0;
   const when = b ? t(ctx, b.starts_at) : null;
   return layout(ctx, 'caixa', b ? 'Fechar comanda' : 'Venda avulsa', h`
     ${b?.paid_at ? h`<div class="flash ok">A comanda deste atendimento já foi fechada. ${can(ctx, 'cash.view') ? h`<a href="${base}/caixa?date=${t(ctx, b.paid_at).date}">Ver no caixa</a>` : ''}</div>` : ''}
     ${d.closed ? h`<p class="flash" role="status">O caixa de hoje está fechado.</p>` : ''}
-    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}">
+    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">
       <input type="hidden" name="bookingId" value="${b?.id ?? ''}">
       ${b ? '' : h`<input type="hidden" name="requestKey" value="${randomUUID()}">`}
       <div class="co-main">
@@ -46,8 +47,9 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
         </section>
       </div>
       <aside class="co-side block">
-        <span class="k">Total a receber</span>
-        <b class="co-total" data-total>${brl(fixed)}</b>
+        ${deposit ? h`<p class="co-dep"><span>Sinal já pago</span><b>− ${brl(deposit)}</b></p>` : ''}
+        <span class="k">${deposit ? 'Falta receber' : 'Total a receber'}</span>
+        <b class="co-total" data-total>${brl(Math.max(0, fixed - deposit))}</b>
         <fieldset class="field"><legend>Como pagou</legend>
           <div class="methods">${Object.entries(METHODS).map(([k, l], i) => h`<label><input type="radio" name="method1" value="${k}" ${i === 0 ? 'checked' : ''} required><span>${l}</span></label>`)}</div></fieldset>
         <div class="field cash-only"><label for="rc">Valor recebido em dinheiro (opcional)</label><div class="affix pre"><span>R$</span><input class="input" id="rc" name="cashReceived" inputmode="decimal" placeholder="0,00" data-received></div><small class="hint" aria-live="polite" data-change></small></div>
@@ -55,7 +57,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
           <div class="grid2"><div class="field"><label for="m2">Segunda forma</label><select class="input" id="m2" name="method2"><option value="">—</option>${Object.entries(METHODS).map(([k, l]) => h`<option value="${k}">${l}</option>`)}</select></div>
           <div class="field"><label for="a2">Valor</label><div class="affix pre"><span>R$</span><input class="input" id="a2" name="amount2" inputmode="decimal" placeholder="0,00" data-money></div></div></div>
           <p class="hint">O restante fica na primeira forma.</p></details>
-        <button class="btn primary wide co-go" ${b?.paid_at || d.closed ? 'disabled' : ''}>${ICON.check} Receber <span data-total>${brl(fixed)}</span></button>
+        <button class="btn primary wide co-go" ${b?.paid_at || d.closed ? 'disabled' : ''}>${ICON.check} Receber <span data-total>${brl(Math.max(0, fixed - deposit))}</span></button>
         ${b ? h`<a class="btn ghost wide" href="${base}/reserva/${b.id}">Voltar sem receber</a>` : ''}
       </aside>
     </form>`, f);
@@ -80,6 +82,7 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
       <div><span class="k">Cartão</span><b>${brl(cards)}</b></div>
       <div><span class="k">Comandas</span><b>${d.count}</b></div>
     </div>
+    ${d.drawer.deposits ? h`<p class="hint">O recebido no dia inclui ${brl(d.drawer.deposits)} de sinais. As comandas do dia somam ${brl(d.realized)} em serviços e produtos.</p>` : ''}
     ${d.pending.length ? h`<section class="block pend"><div class="block-head"><h2>Atendimentos sem pagamento registrado</h2><span class="muted">${d.pending.length}</span></div>
       <ul class="rows">${d.pending.map((b: any) => h`<li class="row"><span class="t">${t(ctx, b.starts_at).time}</span><span class="who"><b>${b.customer}</b><small>${b.pro_name} · ${brl(b.price_cents)}</small></span><a class="btn sm primary" href="${base}/caixa/comanda?booking=${b.id}">Fechar comanda</a></li>`)}</ul></section>` : ''}
     <section class="block"><div class="block-head"><h2>Vendas</h2>${can(ctx, 'sales.create') ? h`<a class="btn sm" href="${base}/caixa/comanda">${ICON.plus} Venda avulsa</a>` : ''}</div>
@@ -88,13 +91,32 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
           <td>${(s.pays ?? []).map((p: any) => `${METHODS[p.method]} ${brl(p.amount)}`).join(' + ')}</td><td class="r"><b>${brl(s.total_cents)}</b>${s.status === 'void' ? h`<small class="muted">estornada${s.void_reason ? `: ${s.void_reason}` : ''}</small>` : ''}</td>
           <td class="r">${s.status === 'paid' && can(ctx, 'sales.void') && !d.closing ? h`<details class="mini-void"><summary>Estornar</summary><form method="post" action="${base}/caixa/venda/${s.id}/estornar"><input class="input sm" name="reason" placeholder="Motivo" maxlength="140" aria-label="Motivo do estorno"><button class="btn sm danger">Confirmar</button></form></details>` : ''}</td></tr>`)}
       </tbody></table></div>` : h`<p class="empty">Nenhuma venda neste dia.</p>`}</section>
+    ${d.deposits.length ? h`<section class="block"><div class="block-head"><h2>Sinais recebidos</h2></div><ul class="rows">${d.deposits.map((x: any) => h`<li class="row ${x.status === 'void' ? 'void' : ''}"><span class="t">${t(ctx, x.paid_at).time}</span><a class="row-main" href="${base}/reserva/${x.booking_id}"><span class="who"><b>${x.customer}</b><small>${METHODS[x.method]} · horário de ${ddmm(t(ctx, x.starts_at).date)} às ${t(ctx, x.starts_at).time}${x.status === 'void' ? ' · devolvido' : ''}</small></span></a><b>${brl(x.amount_cents)}</b></li>`)}</ul></section>` : ''}
+    <section class="block drawer"><div class="block-head"><h2>Gaveta (dinheiro físico)</h2></div>
+      <dl class="kv flat">
+        <dt>Troco inicial</dt><dd>${brl(d.drawer.opening)}</dd>
+        ${d.drawer.reinforce ? h`<dt>Reforço de troco</dt><dd>+ ${brl(d.drawer.reinforce)}</dd>` : ''}
+        <dt>Entrou em dinheiro (comandas e sinais)</dt><dd>+ ${brl(d.drawer.cashIn)}</dd>
+        ${d.drawer.expenses ? h`<dt>Despesas pagas da gaveta</dt><dd>− ${brl(d.drawer.expenses)}</dd>` : ''}
+        ${d.drawer.withdrawals ? h`<dt>Sangrias (retiradas)</dt><dd>− ${brl(d.drawer.withdrawals)}</dd>` : ''}
+        <dt><b>Deve ter na gaveta</b></dt><dd><b>${brl(d.drawer.expectedCash)}</b></dd>
+      </dl>
+      ${d.moves.length ? h`<ul class="rows">${d.moves.map((m: any) => h`<li class="row ${m.status === 'void' ? 'void' : ''}"><span class="t">${t(ctx, m.created_at).time}</span><span class="who"><b>${MOVES[m.kind].label}</b><small>${m.note || ''}${m.status === 'void' ? ' · desfeito' : ''}</small></span><b>${MOVES[m.kind].sign < 0 ? '− ' : '+ '}${brl(m.amount_cents)}</b>
+        ${m.status === 'ok' && !d.closing && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento/${m.id}/desfazer"><button class="btn sm ghost" aria-label="Desfazer ${MOVES[m.kind].label}">Desfazer</button></form>` : ''}</li>`)}</ul>` : ''}
+      ${!d.closing && day === today && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento" class="grid3 move-form">
+        <div class="field"><label for="mk">Lançar na gaveta</label><select class="input" id="mk" name="kind" required>${Object.entries(MOVES).map(([k, m]) => h`<option value="${k}">${m.label}</option>`)}</select></div>
+        <div class="field"><label for="ma">Valor</label><div class="affix pre"><span>R$</span><input class="input" id="ma" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
+        <div class="field"><label for="mn">Observação</label><input class="input" id="mn" name="note" maxlength="120" placeholder="Ex.: água, material de limpeza"></div>
+        <div class="row-btns"><button class="btn">Lançar</button></div>
+        <p class="hint span3">Troco inicial: o dinheiro que já estava na gaveta ao abrir. Sangria: dinheiro tirado da gaveta para guardar ou depositar (não é despesa).</p></form>` : ''}
+    </section>
     <section class="block close-box"><h2>Fechamento do caixa</h2>
       ${d.closing ? h`<div class="closed-ok"><p><b>Caixa fechado</b> às ${t(ctx, d.closing.closed_at).time}.</p>
           <dl class="kv flat"><dt>Dinheiro esperado</dt><dd>${brl(d.closing.expected_cash_cents)}</dd><dt>Dinheiro contado</dt><dd>${brl(d.closing.counted_cash_cents)}</dd>
           <dt>Diferença</dt><dd class="${diff === 0 ? 'ok-t' : 'warn-t'}"><b>${diff === 0 ? 'Bateu certinho' : (diff > 0 ? 'Sobrou ' : 'Faltou ') + brl(Math.abs(diff))}</b></dd>${d.closing.note ? h`<dt>Observação</dt><dd>${d.closing.note}</dd>` : ''}</dl></div>`
         : can(ctx, 'cash.manage') && day <= today ? h`<form method="post" action="${base}/caixa/fechar" class="grid3">
           <input type="hidden" name="day" value="${day}">
-          <div class="field"><span class="label">Dinheiro esperado na gaveta</span><b class="big-num">${brl(d.byMethod.dinheiro ?? 0)}</b></div>
+          <div class="field"><span class="label">Dinheiro esperado na gaveta</span><b class="big-num">${brl(d.drawer.expectedCash)}</b></div>
           <div class="field"><label for="cc">Dinheiro contado</label><div class="affix pre"><span>R$</span><input class="input" id="cc" name="counted" inputmode="decimal" required placeholder="0,00"></div></div>
           <div class="field"><label for="no">Observação</label><input class="input" id="no" name="note" maxlength="200" placeholder="Opcional"></div>
           <div class="row-btns"><button class="btn primary">Fechar caixa do dia</button></div>

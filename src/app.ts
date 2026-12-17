@@ -33,7 +33,7 @@ import { entitlement, loadSub, startCheckout, changePlan, cancelSubscription, re
 import * as admin from './domain/admin.ts';
 import * as ops from './web/ops.ts';
 import { saveImage, removeImage, imageVersions, loadImage, kindFromPath, saveProPhoto, removeProPhoto, proPhotoVersions, loadProPhoto, isUuid } from './domain/images.ts';
-import { checkoutData, createSale, voidSale, cashDay, closeCash, monthReport, planHas } from './domain/sales.ts';
+import { checkoutData, createSale, voidSale, cashDay, closeCash, monthReport, planHas, addDeposit, voidDeposit, depositsOf, addCashMove, voidCashMove } from './domain/sales.ts';
 import { listCustomers, customerDetail, saveCustomer, exportCustomer, anonymizeCustomer } from './domain/customers.ts';
 
 type Env = { Variables: { user: User | null } };
@@ -300,6 +300,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       return b;
     });
     if (!b) throw notFound('Agendamento não encontrado.');
+    b.cashOn = can(ctx, 'sales.create') && await planHas(db, ctx.shop.id, 'caixa');
+    b.deposits = b.cashOn ? await depositsOf(db, ctx, b.id) : [];
+    b.paidSale = b.cashOn ? !!(await db.tenant(ctx.shop.id, (q) => q.one(`select 1 from sales where booking_id = $1 and status = 'paid'`, [b.id]))) : false;
     const names = await db.system((q) => q.all('select id, name from users where id = any($1::uuid[])', [b.events.map((e: any) => e.actor_user_id).filter(Boolean)]));
     b.events.forEach((e: any) => { e.actor_name = names.find((n) => n.id === e.actor_user_id)?.name.split(' ')[0]; });
     return c.html(panel.bookingPage(ctx, b, takeFlash(c)));
@@ -713,6 +716,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return go(c, can(ctx, 'cash.view') ? `/app/s/${ctx.shop.slug}/caixa` : `/app/s/${ctx.shop.slug}`, { ok: 'sale' });
   });
   app.post(P('/caixa/venda/:id/estornar'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await voidSale(db, ctx, c.req.param('id')!, f.reason ?? ''); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'sale_void' }); });
+  // sinal pago antes do atendimento (entra no caixa de hoje e é abatido na comanda)
+  app.post(P('/caixa/sinal'), async (c) => { const ctx = await ctxOf(c), f = await form(c); const id = String(f.bookingId || ''); await addDeposit(db, ctx, id, f); return go(c, `/app/s/${ctx.shop.slug}/reserva/${id}`, { ok: 'deposit' }); });
+  app.post(P('/caixa/sinal/:id/devolver'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await voidDeposit(db, ctx, c.req.param('id')!, f.reason ?? ''); const back = /^[0-9a-f-]{36}$/i.test(String(f.bookingId || '')) ? `/app/s/${ctx.shop.slug}/reserva/${f.bookingId}` : `/app/s/${ctx.shop.slug}/caixa`; return go(c, back, { ok: 'deposit_void' }); });
+  // gaveta: troco inicial, reforço, despesa e sangria (só no dia de hoje, antes de fechar)
+  app.post(P('/caixa/movimento'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await addCashMove(db, ctx, f); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'cash_move' }); });
+  app.post(P('/caixa/movimento/:id/desfazer'), async (c) => { const ctx = await ctxOf(c); await voidCashMove(db, ctx, c.req.param('id')!); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'cash_move_void' }); });
   app.post(P('/caixa/fechar'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await closeCash(db, ctx, f.day, f.counted, f.note); return go(c, `/app/s/${ctx.shop.slug}/caixa?date=${f.day}`, { ok: 'cash_closed' }); });
   const monthOf = (c: C, ctx: Ctx) => { const m = c.req.query('mes') || ''; return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : today(ctx).slice(0, 7); };
   app.get(P('/financeiro'), async (c) => {
@@ -899,7 +908,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     ],
   }), 200, { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' }));
   // buscadores: só o site e as páginas públicas das barbearias; painel, links de reserva e de senha ficam de fora
-  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /app/\nDisallow: /admin/\nDisallow: /sandbox/\nDisallow: /redefinir/\nDisallow: /b/*/reserva/\n', 200, { 'cache-control': 'public, max-age=86400' }));
+  const siteOrigin = (c: C) => { const host = c.req.header('host') || 'localhost'; return `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? 'http' : 'https'}://${host}`; };
+  app.get('/robots.txt', (c) => c.text(`User-agent: *\nDisallow: /app/\nDisallow: /admin/\nDisallow: /sandbox/\nDisallow: /redefinir/\nDisallow: /b/*/reserva/\nSitemap: ${siteOrigin(c)}/sitemap.xml\n`, 200, { 'cache-control': 'public, max-age=86400' }));
+  // mapa do site para o Google: páginas comerciais e as páginas públicas das barbearias publicadas (sem a demonstração)
+  app.get('/sitemap.xml', async (c) => {
+    const o = siteOrigin(c);
+    const shops = await db.system((q) => q.all(`select slug from shops where published and not is_demo order by slug limit 5000`));
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const url = (p: string, at?: any) => `<url><loc>${esc(o + p)}</loc>${at ? `<lastmod>${new Date(at).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
+    const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/planos', '/contato', '/termos', '/privacidade'].map((p) => url(p)).join('')}${shops.map((s) => url('/b/' + s.slug)).join('')}</urlset>`;
+    return c.body(body, 200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+  });
   app.get('/favicon.ico', (c) => c.body(ICON_SVG, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }));
 
   /* ---------- contato, termos, privacidade, saúde ---------- */
