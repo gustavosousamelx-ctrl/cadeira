@@ -76,7 +76,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     // HTTPS obrigatório por 1 ano depois da primeira visita (só em produção, onde há HTTPS)
     if (opts.secureCookies) c.header('Strict-Transport-Security', 'max-age=31536000');
     if (!c.res.headers.get('Referrer-Policy')) c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    c.header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; frame-ancestors 'none'; base-uri 'none'");
+    c.header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; frame-ancestors 'none'; base-uri 'none'");
   });
   // teto geral por IP: um robô não consegue martelar o site (arquivos estáticos e checagens de saúde ficam fora)
   app.use('*', async (c, next) => {
@@ -131,6 +131,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.notFound((c) => c.html(site.errorPage(404, 'O endereço pode estar errado ou a página foi removida.'), 404));
 
   /* ---------- site da plataforma ---------- */
+  // prévia da página inicial nova, para comparar com a atual (não aparece no Google)
+  app.get('/novo', async (c) => {
+    const plans = await activePlans(db);
+    const defaultPlan = plans.find(plan => plan.id === 'profissional') ?? plans.find(plan => plan.max_professionals !== 1) ?? plans[0];
+    return c.html(site.homeNovo({ billingOpen: !!prov, trialDays: defaultPlan?.trial_days ?? 0, user: !!c.get('user'), plans }));
+  });
   app.get('/', async (c) => {
     const plans = await activePlans(db);
     const defaultPlan = plans.find(plan => plan.id === 'profissional') ?? plans.find(plan => plan.max_professionals !== 1) ?? plans[0];

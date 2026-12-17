@@ -1,0 +1,145 @@
+@import url("base.css?v=5");
+/* Página inicial nova (prévia em /novo). Noite de barbearia: preto quente, osso, vermelho de cadeira.
+   Títulos em Syne (larga, de letreiro), texto em Plus Jakarta Sans. Sem sombras difusas nem gradientes coloridos. */
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/jakarta.woff2") format("woff2")}
+@font-face{font-family:"Syne";font-style:normal;font-weight:700 800;font-display:swap;src:url("fonts/syne.woff2") format("woff2")}
+
+body.novo{
+  --n-bg:#0D0B09; --n-bg2:#16120E; --n-ink:#F2ECE3; --n-muted:#A39A8F; --n-line:rgba(242,236,227,.14);
+  --n-red:#E5372C; --n-red2:#C72A20; --n-paper:#F2ECE3;
+  --f:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif; --f-display:"Syne","Plus Jakarta Sans",sans-serif;
+  background:var(--n-bg); color:var(--n-ink); font-family:var(--f); font-size:17px; line-height:1.6; color-scheme:dark;
+}
+.novo a{color:inherit}
+.n-wrap{width:min(1160px,100% - 40px);margin:0 auto}
+.novo h1,.novo h2,.novo h3{font-family:var(--f-display);font-weight:800;margin:0;letter-spacing:-.02em}
+.novo em{font-style:normal;color:var(--n-red)}
+
+/* topo */
+.n-top{position:sticky;top:0;z-index:10;background:rgba(13,11,9,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--n-line)}
+.n-top .n-wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.n-brand{display:flex;align-items:center;gap:8px;text-decoration:none}
+.n-brand svg{color:var(--n-red)}
+.n-brand span{font-family:var(--f-display);font-weight:800;font-size:21px;letter-spacing:-.03em;text-transform:lowercase}
+.n-top nav{display:flex;align-items:center;gap:20px;font-size:15px}
+.n-top nav a{text-decoration:none;color:var(--n-muted)}
+.n-top nav a:hover{color:var(--n-ink)}
+
+/* botões */
+.n-btn{display:inline-flex;align-items:center;justify-content:center;background:var(--n-red);color:#fff!important;text-decoration:none;font-weight:700;border-radius:6px;transition:background .15s}
+.n-btn:hover{background:var(--n-red2)}
+.n-btn.sm{padding:8px 14px;font-size:14px}
+.n-btn.lg{min-height:58px;padding:0 30px;font-size:17px}
+.n-link{font-weight:600;text-decoration:underline;text-decoration-color:var(--n-red);text-decoration-thickness:2px;text-underline-offset:6px}
+
+/* abertura */
+.n-hero{padding:64px 0 88px;overflow:hidden}
+.n-hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
+.n-kicker{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--n-muted)}
+.n-kicker::before{content:"";width:28px;height:3px;background:var(--n-red)}
+.n-hero h1{font-size:clamp(40px,6.6vw,88px);line-height:.98;text-transform:uppercase;letter-spacing:-.025em}
+.n-lede{max-width:34em;margin:28px 0 0;color:var(--n-muted);font-size:18px}
+.n-cta{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;margin-top:36px}
+.n-facts{display:flex;flex-wrap:wrap;gap:6px 0;margin:28px 0 0;font-size:14px;color:var(--n-muted)}
+.n-facts span:not(:last-child)::after{content:"·";margin:0 10px;color:var(--n-red)}
+.launch-note{color:var(--n-muted);font-size:15px}
+
+.n-stage{position:relative;justify-self:center;width:min(330px,100%)}
+.n-phone{margin:0;border:9px solid #2A241E;border-radius:40px;overflow:hidden;background:#2A241E;aspect-ratio:780/1500}
+.n-phone img{display:block;width:100%;height:auto}
+.n-ticket{position:absolute;left:-64px;bottom:44px;width:250px;padding:16px 18px 14px;background:var(--n-paper);color:#1A1714;border-radius:4px;transform:rotate(-3deg);
+  font-size:14px;line-height:1.45;
+  -webkit-mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+          mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.n-ticket small{display:block;margin-bottom:6px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1B7F4B}
+.n-ticket p{margin:0}
+.n-ticket-link{margin-top:10px!important;padding-top:9px;border-top:1px dashed #B9B0A4;font-weight:700;font-size:13px;color:var(--n-red2)}
+
+/* faixa que corre */
+.n-band{background:var(--n-red);overflow:hidden;border-block:1px solid #0000;transform:rotate(-1.2deg);margin:0 -10px}
+.n-band-track{display:flex;align-items:center;gap:28px;width:max-content;padding:16px 0;animation:n-run 28s linear infinite}
+.n-band span{font-family:var(--f-display);font-weight:800;font-size:clamp(20px,3vw,30px);text-transform:uppercase;letter-spacing:.02em;color:#fff}
+.n-band i{width:10px;height:10px;background:#fff;transform:rotate(45deg)}
+@keyframes n-run{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.n-band-track{animation:none}}
+
+/* um dia na barbearia */
+.n-day{padding:120px 0 40px}
+.n-day h2,.n-prices h2,.n-plain h2{font-size:clamp(32px,4.6vw,58px);line-height:1.02;max-width:16em}
+.n-timeline{list-style:none;margin:64px 0 0;padding:0}
+.n-timeline li{display:grid;grid-template-columns:260px 1fr;gap:40px;padding:48px 0;border-top:1px solid var(--n-line)}
+.n-hour{font-family:var(--f-display);font-weight:800;font-size:clamp(56px,7vw,96px);line-height:.9;letter-spacing:-.03em;color:transparent;-webkit-text-stroke:1.5px var(--n-ink)}
+.n-timeline li:hover .n-hour{color:var(--n-red);-webkit-text-stroke-color:var(--n-red)}
+.n-step h3{font-size:clamp(22px,2.4vw,30px);line-height:1.15}
+.n-step p{margin:12px 0 0;max-width:36em;color:var(--n-muted)}
+.n-shot{margin:28px 0 0;border:1px solid var(--n-line);border-radius:10px;overflow:hidden;background:var(--n-bg2);max-width:760px}
+.n-shot img{display:block;width:100%;height:auto}
+
+/* tabela de preços de parede */
+.n-prices{padding:100px 0}
+.n-menu{list-style:none;margin:56px 0 0;padding:0;max-width:760px}
+.n-menu li{padding:22px 0;border-top:1px solid var(--n-line)}
+.n-menu li:last-child{border-bottom:1px solid var(--n-line)}
+.n-menu a{display:flex;align-items:baseline;gap:14px;text-decoration:none}
+.n-menu-name{font-family:var(--f-display);font-weight:800;font-size:clamp(22px,2.6vw,30px);text-transform:uppercase}
+.n-dots{flex:1;border-bottom:2px dotted rgba(242,236,227,.35);transform:translateY(-6px)}
+.n-menu-price{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,3vw,34px);white-space:nowrap}
+.n-menu li.pick .n-menu-price,.n-menu li.pick .n-menu-name{color:var(--n-red)}
+.n-menu small{display:block;margin-top:6px;color:var(--n-muted);font-size:15px}
+.n-menu a:hover .n-menu-name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.novo .price-example{margin:24px 0 0;color:var(--n-muted);font-size:15px}
+.novo .price-example b{color:var(--n-ink)}
+.n-more{margin-top:28px}
+
+/* sem letra miúda */
+.n-plain{padding:40px 0 110px}
+.n-plain-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:48px;border-top:1px solid var(--n-line)}
+.n-plain-grid div{padding:28px 24px 0 0}
+.n-plain-grid h3{font-size:18px;line-height:1.2}
+.n-plain-grid h3::before{content:"";display:block;width:18px;height:3px;background:var(--n-red);margin-bottom:14px}
+.n-plain-grid p{margin:10px 0 0;color:var(--n-muted);font-size:15px}
+
+/* chamada final */
+.n-final{padding:110px 0;background:var(--n-bg2);border-top:1px solid var(--n-line);text-align:center}
+.n-final h2{font-size:clamp(44px,8vw,110px);line-height:.95;text-transform:uppercase;margin-bottom:40px}
+.n-final p{margin:16px 0 0;color:var(--n-muted);font-size:15px}
+
+.n-foot{padding:36px 0 48px;border-top:1px solid var(--n-line);font-size:14px}
+.n-foot .n-wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center}
+.n-foot nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+.n-foot nav a{color:var(--n-muted);text-decoration:none}
+
+/* celular */
+@media (max-width:860px){
+  .n-hero{padding:36px 0 64px}
+  .n-hero-grid{grid-template-columns:1fr;gap:48px}
+  .n-hero h1{font-size:clamp(34px,10.4vw,52px)}
+  .n-lede{font-size:16.5px;margin-top:20px}
+  .n-cta{flex-direction:column;align-items:stretch;text-align:center;gap:18px;margin-top:28px}
+  .n-stage{width:min(270px,78%)}
+  .n-ticket{left:-22px;bottom:28px;width:205px;font-size:13px}
+  .n-day{padding:80px 0 20px}
+  .n-timeline{margin-top:40px}
+  .n-timeline li{grid-template-columns:1fr;gap:14px;padding:36px 0}
+  .n-hour{font-size:64px}
+  .n-plain-grid{grid-template-columns:1fr 1fr}
+  .n-prices{padding:70px 0}
+}
+@media (max-width:560px){
+  .n-hide{display:none}
+  .n-top nav{gap:14px}
+  .n-plain-grid{grid-template-columns:1fr}
+  .n-menu-name{font-size:20px}
+  .n-menu-price{font-size:22px}
+}
+/* ajustes do celular: o título em letra de letreiro é largo */
+.novo main{overflow-x:clip}
+.n-btn{white-space:nowrap}
+@media (max-width:560px){
+  .n-hero h1{font-size:clamp(26px,8.1vw,40px);line-height:1.02}
+  .n-brand span{font-size:18px}
+  .n-top nav{gap:12px;font-size:14px}
+  .n-btn.sm{padding:7px 11px;font-size:13px}
+  .n-final h2{font-size:clamp(34px,11vw,56px)}
+  .n-day h2,.n-prices h2,.n-plain h2{font-size:clamp(26px,8vw,36px)}
+}

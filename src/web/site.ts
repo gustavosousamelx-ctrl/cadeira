@@ -50,7 +50,7 @@ export function home(o: { trialDays: number; user: boolean; plans: any[]; billin
     <section class="hero"><div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="kicker">Sistema para barbearia</p>
-        <h1>Chega de parar o <span class="mark">corte</span> para responder mensagem.</h1>
+        <h1>Chega de parar o corte para responder mensagem.</h1>
         <p class="lede">Seu cliente escolhe o barbeiro e o horário pelo link, sem baixar nada, e remarca sozinho. Na véspera, um toque abre o WhatsApp da barbearia com o lembrete pronto. A partir do plano Intermediário, você também fecha o caixa e já sabe a comissão de cada barbeiro.</p>
         ${o.billingOpen === false ? launchNotice : ''}
         <div class="cta"><a class="btn red lg" href="/criar-conta">Criar minha barbearia</a><a class="btn line lg" href="/exemplo">Ver uma barbearia de exemplo</a></div>
@@ -406,4 +406,78 @@ export function nichePage(n: Exclude<Niche, 'barbearia'>, o: { trialDays: number
       <a class="btn white lg" href="${signup}">Criar ${w.minha}</a></div>
     </div></section>
   </main>`, { desc: L.desc + ' Teste grátis.', user: o.user });
+}
+
+/* ---------- página inicial nova (prévia em /novo): escura, de letreiro, para comparar com a atual ---------- */
+export function homeNovo(o: { trialDays: number; user: boolean; plans: any[]; billingOpen?: boolean }) {
+  const fromPrice = Math.min(...o.plans.map((p: any) => p.price_cents).filter((v: number) => v > 0), Infinity);
+  const perPro = o.plans.some((p: any) => p.per_professional), hasFrom = Number.isFinite(fromPrice), priced = o.plans.some((p) => p.price_cents > 0);
+  const band = ['Agenda', 'Lembrete', 'Comanda', 'Caixa', 'Comissão'];
+  const bandRow = h`${band.map((w) => h`<span>${w}</span><i></i>`)}`;
+  const day: [string, string, string, Safe][] = [
+    ['08:00', 'Abre o painel e já sabe quem é o próximo.', 'A linha do dia de cada barbeiro, com pausas, folgas e o próximo horário livre para encaixar quem chega sem marcar.',
+      shot({ src: 'demo-hoje.jpg', w: 2096, h: 1252, alt: 'Tela Hoje do painel com o próximo cliente e a linha do dia de cada barbeiro', mob: { src: 'demo-hoje-celular.jpg', w: 780, h: 1688 } })],
+    ['15:00', 'Atendeu, fechou a comanda.', 'Serviço extra, pomada, desconto e pagamento em Pix, dinheiro com troco, débito, crédito ou dividido em dois.',
+      shot({ src: 'demo-comanda.jpg', w: 682, h: 864, alt: 'Comanda de um corte de 45 reais com as formas de pagamento' })],
+    ['19:00', 'Lembra os clientes de amanhã.', 'Um toque abre o WhatsApp da barbearia com a mensagem pronta. O cliente confirma, remarca ou cancela pelo link, e o horário volta para a agenda.',
+      shot({ src: 'demo-lembretes.jpg', w: 1416, h: 768, alt: 'Lista de lembretes de amanhã com o botão WhatsApp de cada cliente', mob: { src: 'demo-lembretes-celular.jpg', w: 780, h: 1688 } })],
+    ['20:00', 'Fecha o caixa. A comissão já está feita.', 'O caixa mostra quanto entrou em cada forma e quanto devia ter na gaveta. Cada barbeiro vê a dele no celular; você vê a de todos.',
+      shot({ src: 'demo-comissao.jpg', w: 1148, h: 750, alt: 'Comissões do mês por barbeiro' })],
+  ];
+  return doc({ title: `${PLATFORM.name} · agenda, lembretes, caixa e comissão para barbearias`, css: ['novo.css'], fonts: [], scripts: ['forms.js'], bodyClass: 'novo', noindex: true, body: h`
+  <header class="n-top"><div class="n-wrap">
+    <a class="n-brand" href="/novo" aria-label="${PLATFORM.name}, início">${LOGO}<span>${PLATFORM.name}</span></a>
+    <nav aria-label="Principal"><a class="n-hide" href="#dia">Como funciona</a><a class="n-hide" href="#precos">Preços</a>
+      ${o.user ? h`<a class="n-btn sm" href="/app">Meu painel</a>` : h`<a href="/entrar">Entrar</a><a class="n-btn sm" href="/criar-conta">Testar grátis</a>`}</nav>
+  </div></header>
+  <main>
+    <section class="n-hero"><div class="n-wrap n-hero-grid">
+      <div>
+        <p class="n-kicker">Sistema para barbearia</p>
+        <h1>Chega de parar o <em>corte</em> para responder mensagem.</h1>
+        <p class="n-lede">Seu cliente escolhe o barbeiro e o horário pelo link, sem baixar nada, e remarca sozinho. Na véspera, um toque abre o WhatsApp da barbearia com o lembrete pronto.</p>
+        ${o.billingOpen === false ? launchNotice : ''}
+        <div class="n-cta"><a class="n-btn lg" href="/criar-conta">Criar minha barbearia</a><a class="n-link" href="/exemplo">Ver uma barbearia de exemplo</a></div>
+        <p class="n-facts">${hasFrom ? h`<span>A partir de ${brl(fromPrice)}${perPro ? ' por barbeiro' : ''}/mês</span>` : ''}<span>${o.trialDays} dias grátis</span><span>Sem cartão</span><span>Sem taxa por agendamento</span></p>
+      </div>
+      <div class="n-stage" aria-label="Exemplo: o cliente escolhe o horário e recebe o lembrete">
+        <figure class="n-phone">${shot({ src: 'demo-cliente-horario.jpg', w: 780, h: 1688, alt: 'Página de agendamento no celular do cliente, com os horários livres de amanhã', eager: true })}</figure>
+        <div class="n-ticket" aria-hidden="true"><small>WhatsApp da barbearia · véspera</small><p>Olá, Caio! Passando para lembrar do seu horário <b>amanhã às 15:00</b> na Navalha &amp; Co. com Diego.</p><p class="n-ticket-link">Confirmar · Remarcar · Cancelar</p></div>
+      </div>
+    </div></section>
+
+    <div class="n-band" aria-hidden="true"><div class="n-band-track">${bandRow}${bandRow}${bandRow}${bandRow}</div></div>
+
+    <section class="n-day" id="dia"><div class="n-wrap">
+      <p class="n-kicker">Um dia na barbearia</p>
+      <h2>Do primeiro corte ao caixa fechado.</h2>
+      <ol class="n-timeline">${day.map(([hour, title, text, img]) => h`<li><div class="n-hour">${hour}</div><div class="n-step"><h3>${title}</h3><p>${text}</p><figure class="n-shot">${img}</figure></div></li>`)}</ol>
+    </div></section>
+
+    <section class="n-prices" id="precos"><div class="n-wrap">
+      <p class="n-kicker">Tabela</p>
+      <h2>Você paga por barbeiro.<br>Não por agendamento.</h2>
+      ${priced ? h`<ul class="n-menu">${o.plans.map((p: any, i: number) => h`<li class="${i === 1 ? 'pick' : ''}"><a href="/criar-conta?plano=${p.id}"><span class="n-menu-name">${p.name}</span><span class="n-dots"></span><span class="n-menu-price">${p.price_cents > 0 ? brl(p.price_cents) : 'a definir'}</span></a><small>${PLAN_FOR[p.id] ?? ''}${p.per_professional && p.price_cents > 0 ? ' Por barbeiro, por mês.' : ''}</small></li>`)}</ul>
+        ${priceExample(o.plans)}` : h`<p class="n-lede">Os preços ainda estão sendo definidos. Você testa por ${o.trialDays} dias sem cartão.</p>`}
+      <p class="n-more"><a class="n-link" href="/planos">Ver tudo o que vem em cada plano</a></p>
+    </div></section>
+
+    <section class="n-plain"><div class="n-wrap">
+      <h2>Sem letra miúda.</h2>
+      <div class="n-plain-grid">
+        <div><h3>Sem taxa por agendamento</h3><p>Mensalidade fixa. Marcou cem horários no mês? Paga o mesmo.</p></div>
+        <div><h3>Sem fidelidade</h3><p>Sem multa e sem contrato. Seus dados ficam guardados se quiser voltar.</p></div>
+        <div><h3>Os clientes são seus</h3><p>Nome, WhatsApp e histórico ficam com a sua barbearia.</p></div>
+        <div><h3>O cliente não baixa nada</h3><p>Ele marca pelo link no navegador do celular.</p></div>
+      </div>
+    </div></section>
+
+    <section class="n-final"><div class="n-wrap">
+      <h2>Cadeira cheia.<br><em>Celular quieto.</em></h2>
+      <a class="n-btn lg" href="/criar-conta">Criar minha barbearia</a>
+      <p>${o.trialDays} dias grátis, sem cartão.</p>
+    </div></section>
+  </main>
+  <footer class="n-foot"><div class="n-wrap"><a class="n-brand" href="/novo">${LOGO}<span>${PLATFORM.name}</span></a>
+    <nav aria-label="Rodapé"><a href="/planos">Preços</a><a href="/exemplo">Barbearia de exemplo</a><a href="/contato">Contato</a><a href="/termos">Termos</a><a href="/privacidade">Privacidade</a></nav></div></footer>` });
 }
