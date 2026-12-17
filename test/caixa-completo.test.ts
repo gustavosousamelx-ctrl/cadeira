@@ -152,3 +152,16 @@ describe('mapa do site para o Google', () => {
     assert.match((await E.req('/robots.txt')).text, /Sitemap: http:\/\/localhost\/sitemap\.xml/);
   });
 });
+
+describe('página pública sem nenhuma vaga', () => {
+  let E: any, shop: any, ids: any;
+  before(async () => { E = await env(); await E.signupShop('omega'); shop = (await publicShop(E.db, 'omega'))!; ids = await firstIds(E.db, shop.id); });
+  after(() => E.db.close());
+  test('sem vaga em nenhum dia: diz isso e oferece pedir encaixe no WhatsApp', async () => {
+    await E.db.system(async (q: any) => { await q.exec(`update shops set published = true, phone = '11988887777' where id = $1`, [shop.id]); await q.exec('delete from working_hours where shop_id = $1', [shop.id]); });
+    const r = await E.req(`/b/omega?s=${ids.services[0].id}&p=any`);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Nenhum horário livre nos próximos dias/);
+    assert.match(r.text, /wa\.me\/5511988887777\?text=/);
+  });
+});

@@ -147,7 +147,7 @@ export function bookingFlow(d: ShopData, sel: Sel & { pro?: boolean }, extra: { 
           : h`<span class="day off"><small>${lab}</small><b>${dt.getUTCDate()}</b><em>${x.open ? 'lotado' : 'fechado'}</em></span>`; })}</nav>
       ${groups.length ? h`<form method="get" action="${base}" class="menu-form slot-form">${sel.s.map((x) => h`<input type="hidden" name="s" value="${x}">`)}<input type="hidden" name="p" value="${sel.p}"><input type="hidden" name="d" value="${sel.d}">
         ${groups.map(([l, ts]) => h`<fieldset class="period"><legend>${l}</legend><div class="slots">${ts.map((x) => h`<label class="slot"><input type="radio" name="t" value="${x.startsAt}" required><span>${x.time}</span></label>`)}</div></fieldset>`)}
-        <div class="bar"><span class="hint">Escolha um horário</span><button class="btn primary">Continuar</button></div></form>` : h`<p class="empty">Sem horário livre neste dia. Escolha outro dia acima.</p>`}`;
+        <div class="bar"><span class="hint">Escolha um horário</span><button class="btn primary">Continuar</button></div></form>` : ((extra.days || []).some((x: any) => x.n) ? h`<p class="empty">Sem horário livre neste dia. Escolha outro dia acima.</p>` : h`<p class="empty">Nenhum horário livre ${sel.p === 'any' ? '' : 'com este profissional '}nos próximos dias.${sel.p === 'any' ? '' : h` <a class="lnk" href="${base + qs({ s: sel.s, p: 'any' })}#horario">Ver com quem estiver livre</a>.`}</p>${d.shop.phone ? h`<p><a class="btn" href="${waLink(d.shop.phone)}?text=${encodeURIComponent('Olá! Não achei horário livre no link. Tem algum encaixe?')}" target="_blank" rel="noopener">${BRAND.whatsapp} Pedir encaixe no WhatsApp</a></p>` : ''}`)}`;
   } else {
     step = 4;
     body = h`<h2>Seus dados</h2>${err}

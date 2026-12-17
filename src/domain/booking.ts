@@ -24,7 +24,7 @@ export const manageToken = (secret: string, bookingId: string) => createHmac('sh
 export async function backfillLinks(db: Db) {
   const secret = await linkSecret(db);
   return db.system(async (q) => {
-    const rows = await q.all<{ id: string }>(`select id from bookings where manage_token_hash is null and status in ('pending','confirmed') and starts_at > now() - interval '1 day'`);
+    const rows = await q.all<{ id: string }>(`select id from bookings where manage_token_hash is null and status in ('pending','confirmed') and starts_at > $1::timestamptz - interval '1 day'`, [clock.now()]);
     for (const r of rows) await q.exec('update bookings set manage_token_hash = $2 where id = $1 and manage_token_hash is null', [r.id, sha256(manageToken(secret, r.id))]);
     return rows.length;
   });
