@@ -2,7 +2,7 @@
 // recusa restaurar por cima de dados e só administrador baixa.
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { env, THU } from './helpers.ts';
 import { openDb } from '../src/db/db.ts';
 import { importAll, decryptBackup } from '../src/db/dump.ts';
@@ -55,6 +55,16 @@ describe('backup do admin', () => {
       // auditoria continua numerando depois do restaurado
       await fresh.system((q) => q.exec("insert into audit_log (action) values ('teste')"));
       await assert.rejects(importAll(fresh, gz), /já tem dados/);
+    } finally { await fresh.close(); }
+  });
+
+  test('backup de versão anterior (sem colunas novas) restaura com os valores padrão', async () => {
+    const dump = JSON.parse(gunzipSync(gz).toString());
+    for (const s of dump.tables.shops) delete s.published; // coluna que "ainda não existia"
+    const fresh = await openDb();
+    try {
+      await importAll(fresh, gzipSync(Buffer.from(JSON.stringify(dump))));
+      assert.equal((await fresh.system((q) => q.one('select count(*)::int n from shops where published = false')))!.n, dump.tables.shops.length);
     } finally { await fresh.close(); }
   });
 });

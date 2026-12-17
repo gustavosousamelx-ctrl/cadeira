@@ -53,8 +53,11 @@ describe('cada plano libera só o que tem', () => {
     assert.equal((await E.req('/app/s/loja-planos/agenda', { cookie: A.cookie })).status, 200, 'agenda continua');
     await plano('profissional');
     assert.equal((await E.req('/app/s/loja-planos/caixa', { cookie: A.cookie })).status, 200);
+    // Intermediário tem comissão (prometido no site), não o financeiro completo: o link leva às comissões da equipe
     const fin = await E.req('/app/s/loja-planos/financeiro', { cookie: A.cookie });
-    assert.equal(fin.status, 403); assert.match(fin.text, /plano Completo/);
+    assert.equal(fin.status, 302); assert.equal(fin.location, '/app/s/loja-planos/comissoes');
+    const com = await E.req('/app/s/loja-planos/comissoes', { cookie: A.cookie });
+    assert.equal(com.status, 200); assert.match(com.text, /Comissões por profissional/); assert.match(com.text, /plano Completo/);
     await plano('gestao');
     assert.equal((await E.req('/app/s/loja-planos/financeiro', { cookie: A.cookie })).status, 200);
   });

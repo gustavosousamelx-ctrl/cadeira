@@ -19,7 +19,7 @@
   const co = document.querySelector('form.co');
   if (co) {
     const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const cents = (v) => { v = String(v || '').replace(/[R$\s]/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
+    const cents = (v) => { v = String(v || '').replace(/[R$\s]/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
     const calc = () => {
       let total = Number(co.dataset.fixed || 0);
       co.querySelectorAll('input[name=svc]:checked').forEach((i) => { total += Number(i.dataset.price || 0); });

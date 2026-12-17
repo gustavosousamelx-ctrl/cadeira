@@ -195,6 +195,41 @@ describe('caixa completo: sinal, troco, despesa e sangria', () => {
     // e o sinal não fica mais como "ficou com a casa", nem é descontado numa comanda
     assert.equal((await E.db.tenant(shop.id, (q: any) => q.one(`select coalesce(sum(amount_cents),0)::int v from booking_deposits where booking_id = $1 and status = 'paid'`, [dep.booking_id]))).v, 0);
   });
+
+  test('revisão do ChatGPT: tela desatualizada, virada do dia, "1.000" e devolução de parte do sinal', async () => {
+    clock.now = () => T('2026-12-05', '09:05');
+    const mk = async (at: string, name: string, phone: string) => (await createBooking(E.db, shop, { serviceIds: [svc.corte], professionalId: pro, startsAt: T('2026-12-05', at).toISOString(), name, phone }, { kind: 'staff', ctx })).booking.id;
+    // sinal devolvido em outro aparelho com a comanda aberta: o servidor não cobra calado o valor cheio
+    const j = await mk('09:30', 'Cliente J', '11900000010');
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: j, amount: '20', method: 'pix' } });
+    assert.match((await E.req(`/app/s/kappa/caixa/comanda?booking=${j}`, { cookie: A.cookie })).text, /name="expectedDeposit" value="2000"/);
+    const dj = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [j]));
+    await E.req(`/app/s/kappa/caixa/sinal/${dj.id}/devolver`, { cookie: A.cookie, form: { bookingId: j } });
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: j, method1: 'dinheiro', expectedDeposit: '2000' }, headers: back })), /sinal deste horário mudou/);
+    // fechamento com a gaveta mudada depois de contar
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/fechar', { cookie: A.cookie, form: { day: '2026-12-05', counted: '50', expected: '999', note: '' }, headers: back })), /Entrou ou saiu dinheiro da gaveta/);
+    // formulário aberto antes da meia-noite e enviado depois
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'sangria', amount: '10', day: '2026-12-04' }, headers: back })), /O dia virou/);
+    // "1.000" é mil reais
+    await E.req('/app/s/kappa/caixa/movimento', { cookie: A.cookie, form: { kind: 'reforco', amount: '1.000', note: 'troco do banco' } });
+    const ref = await E.db.tenant(shop.id, (q: any) => q.one(`select id, amount_cents from cash_moves where note = 'troco do banco'`));
+    assert.equal(ref.amount_cents, 100000);
+    await E.req(`/app/s/kappa/caixa/movimento/${ref.id}/desfazer`, { cookie: A.cookie, form: {} });
+    // sinal de 50 e desconto de 10 na hora: devolve 10 do sinal e fecha a comanda de 40
+    const k2 = await mk('11:00', 'Cliente K', '11900000011');
+    await E.req('/app/s/kappa/caixa/sinal', { cookie: A.cookie, form: { bookingId: k2, amount: '50', method: 'dinheiro' } });
+    clock.now = () => T('2026-12-05', '10:45');
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: k2, discount: '10', method1: 'dinheiro' }, headers: back })), /devolva R\$\s?10,00 do sinal/);
+    const dk = await E.db.tenant(shop.id, (q: any) => q.one('select id from booking_deposits where booking_id = $1', [k2]));
+    assert.match(flashOf(await E.req(`/app/s/kappa/caixa/sinal/${dk.id}/devolver`, { cookie: A.cookie, form: { bookingId: k2, amount: '10', reason: 'desconto' } })), /deposit_void/);
+    const rows = await E.db.tenant(shop.id, (q: any) => q.all('select status, amount_cents from booking_deposits where booking_id = $1 order by amount_cents desc', [k2]));
+    assert.deepEqual(rows.map((r: any) => r.status + ':' + r.amount_cents), ['paid:4000', 'void:1000']);
+    assert.match(flashOf(await E.req('/app/s/kappa/caixa/comanda', { cookie: A.cookie, form: { bookingId: k2, discount: '10', method1: 'dinheiro', expectedDeposit: '4000' } })), /sale/);
+    const sale = await E.db.tenant(shop.id, (q: any) => q.one('select total_cents, deposit_cents, (select coalesce(sum(amount_cents),0)::int from sale_payments where sale_id = sales.id) paid from sales where booking_id = $1', [k2]));
+    assert.deepEqual(sale, { total_cents: 4000, deposit_cents: 4000, paid: 0 });
+    // a gaveta de hoje: troco 50 + sinal 40 em dinheiro (os 10 devolvidos saíram)
+    assert.match((await E.req('/app/s/kappa/caixa?date=2026-12-05', { cookie: A.cookie })).text, /Deve ter na gaveta<\/b><\/dt><dd><b>R\$\s?90,00/);
+  });
 });
 
 describe('mapa do site para o Google', () => {
@@ -223,5 +258,19 @@ describe('página pública sem nenhuma vaga', () => {
     assert.equal(r.status, 200);
     assert.match(r.text, /Nenhum horário livre nos próximos dias/);
     assert.match(r.text, /wa\.me\/5511988887777\?text=/);
+  });
+});
+
+
+describe('plano Intermediário: dono vê a comissão da equipe', () => {
+  let E: any, A: any;
+  before(async () => { E = await env(); A = await E.signupShop('sigmaint'); const s = (await publicShop(E.db, 'sigmaint'))!;
+    await E.db.system((q: any) => q.exec(`update plans set features = '["agenda","pagina_publica","servicos","equipe","lembretes","clientes","caixa","comissoes"]'::jsonb where id = (select plan_id from saas_subscriptions where shop_id = $1)`, [s.id])); });
+  after(() => E.db.close());
+  test('Financeiro leva às comissões, que abrem sem pedir o plano Completo', async () => {
+    const fin = await E.req('/app/s/sigmaint/financeiro?mes=2026-12', { cookie: A.cookie });
+    assert.equal(fin.status, 302); assert.equal(fin.location, '/app/s/sigmaint/comissoes?mes=2026-12');
+    const com = await E.req('/app/s/sigmaint/comissoes?mes=2026-12', { cookie: A.cookie });
+    assert.equal(com.status, 200); assert.match(com.text, /Comissões por profissional/); assert.match(com.text, /plano Completo/);
   });
 });

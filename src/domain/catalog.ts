@@ -6,8 +6,13 @@ import { AppError, digits, invalid, isDate, localToUtc, notFound, parseHHMM } fr
 import { PRESETS } from './themes.ts';
 
 const uuid = z.string().uuid();
-/** Aceita "45", "45,90", "1.200,00" e "45.90". */
-export const parseMoney = (s: string) => { s = s.replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return Number.isFinite(n) && s !== '' ? Math.round(n * 100) : NaN; };
+/** Aceita "45", "45,90", "1.200,00", "1.000" (mil, como se escreve no Brasil) e "45.90". */
+export const parseMoney = (s: string) => {
+  s = s.replace(/[R$\s]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // "1.000" é mil reais, não um real
+  const n = Number(s); return Number.isFinite(n) && s !== '' ? Math.round(n * 100) : NaN;
+};
 const money = z.string().trim().transform(parseMoney).pipe(z.number().int('Preço inválido.').min(0, 'Preço inválido.').max(10_000_000));
 const first = (e: z.ZodError) => e.issues[0].message;
 const audit = (q: any, ctx: Ctx, action: string, entity: string, id: string, meta: object = {}) =>

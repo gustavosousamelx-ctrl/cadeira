@@ -700,6 +700,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   };
   app.use(P('/caixa'), planGate('caixa', 'Intermediário', 'O caixa com comandas'));
   app.use(P('/caixa/*'), planGate('caixa', 'Intermediário', 'O caixa com comandas'));
+  // plano Intermediário: tem comissões mas não o financeiro completo; o link Financeiro leva às comissões da equipe
+  app.use(P('/financeiro'), async (c, next) => {
+    const ctx = await ctxOf(c);
+    if (c.req.method === 'GET' && !(await planHas(db, ctx.shop.id, 'relatorios')) && (await planHas(db, ctx.shop.id, 'comissoes'))) return c.redirect(`/app/s/${ctx.shop.slug}/comissoes${c.req.query('mes') ? '?mes=' + encodeURIComponent(c.req.query('mes')!) : ''}`);
+    return next();
+  });
   app.use(P('/financeiro'), planGate('relatorios', 'Completo', 'O financeiro do mês'));
   app.get(P('/caixa'), async (c) => {
     const ctx = await ctxOf(c);
@@ -718,11 +724,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post(P('/caixa/venda/:id/estornar'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await voidSale(db, ctx, c.req.param('id')!, f.reason ?? ''); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'sale_void' }); });
   // sinal pago antes do atendimento (entra no caixa de hoje e é abatido na comanda)
   app.post(P('/caixa/sinal'), async (c) => { const ctx = await ctxOf(c), f = await form(c); const id = String(f.bookingId || ''); await addDeposit(db, ctx, id, f); return go(c, `/app/s/${ctx.shop.slug}/reserva/${id}`, { ok: 'deposit' }); });
-  app.post(P('/caixa/sinal/:id/devolver'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await voidDeposit(db, ctx, c.req.param('id')!, f.reason ?? ''); const back = /^[0-9a-f-]{36}$/i.test(String(f.bookingId || '')) ? `/app/s/${ctx.shop.slug}/reserva/${f.bookingId}` : `/app/s/${ctx.shop.slug}/caixa`; return go(c, back, { ok: 'deposit_void' }); });
+  app.post(P('/caixa/sinal/:id/devolver'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await voidDeposit(db, ctx, c.req.param('id')!, f.reason ?? '', f.amount); const back = /^[0-9a-f-]{36}$/i.test(String(f.bookingId || '')) ? `/app/s/${ctx.shop.slug}/reserva/${f.bookingId}` : `/app/s/${ctx.shop.slug}/caixa`; return go(c, back, { ok: 'deposit_void' }); });
   // gaveta: troco inicial, reforço, despesa e sangria (só no dia de hoje, antes de fechar)
   app.post(P('/caixa/movimento'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await addCashMove(db, ctx, f); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'cash_move' }); });
   app.post(P('/caixa/movimento/:id/desfazer'), async (c) => { const ctx = await ctxOf(c); await voidCashMove(db, ctx, c.req.param('id')!); return go(c, `/app/s/${ctx.shop.slug}/caixa`, { ok: 'cash_move_void' }); });
-  app.post(P('/caixa/fechar'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await closeCash(db, ctx, f.day, f.counted, f.note); return go(c, `/app/s/${ctx.shop.slug}/caixa?date=${f.day}`, { ok: 'cash_closed' }); });
+  app.post(P('/caixa/fechar'), async (c) => { const ctx = await ctxOf(c), f = await form(c); await closeCash(db, ctx, f.day, f.counted, f.note, f.expected); return go(c, `/app/s/${ctx.shop.slug}/caixa?date=${f.day}`, { ok: 'cash_closed' }); });
   const monthOf = (c: C, ctx: Ctx) => { const m = c.req.query('mes') || ''; return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : today(ctx).slice(0, 7); };
   app.get(P('/financeiro'), async (c) => {
     const ctx = await ctxOf(c); must(ctx, 'reports.view');
@@ -730,8 +736,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.get(P('/comissoes'), async (c) => {
     const ctx = await ctxOf(c);
-    if (can(ctx, 'reports.view')) return c.redirect(`/app/s/${ctx.shop.slug}/financeiro`);
-    if (!ctx.professionalId) throw notFound();
+    if (can(ctx, 'reports.view')) {
+      if (await planHas(db, ctx.shop.id, 'relatorios')) return c.redirect(`/app/s/${ctx.shop.slug}/financeiro`);
+      return c.html(ops.teamCommissionsPage(ctx, await monthReport(db, ctx, monthOf(c, ctx)), await planHas(db, ctx.shop.id, 'comissoes'), takeFlash(c)));
+    }
+    if (!ctx.professionalId || ctx.role !== 'barber') throw notFound(); // "Só a dele" vale para o barbeiro; recepção não vê comissão
     return c.html(ops.myCommissionsPage(ctx, await monthReport(db, ctx, monthOf(c, ctx), ctx.professionalId), await planHas(db, ctx.shop.id, 'comissoes'), takeFlash(c)));
   });
 

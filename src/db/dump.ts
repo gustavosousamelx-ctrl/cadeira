@@ -51,7 +51,12 @@ export async function importAll(db: Db, gz: Buffer) {
     const counts: Record<string, number> = {};
     for (const t of order) {
       const rows = dump.tables[t] as unknown[];
-      if (rows.length) await q.exec(`insert into "${t}" overriding system value select * from jsonb_populate_recordset(null::"${t}", $1::jsonb)`, [JSON.stringify(rows)]);
+      if (rows.length) {
+        // só as colunas que vieram no backup: colunas criadas depois (backup antigo) ficam com o valor padrão
+        const have = new Set((await q.all(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1`, [t])).map((c: any) => c.column_name));
+        const cols = Object.keys(rows[0] as object).filter((c) => have.has(c)).map((c) => `"${c.replace(/"/g, '')}"`).join(', ');
+        await q.exec(`insert into "${t}" (${cols}) overriding system value select ${cols} from jsonb_populate_recordset(null::"${t}", $1::jsonb)`, [JSON.stringify(rows)]);
+      }
       counts[t] = rows.length;
       // identidades (ex.: auditoria) continuam a partir do maior número restaurado
       for (const c of await q.all(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1 and is_identity = 'YES'`, [t]))

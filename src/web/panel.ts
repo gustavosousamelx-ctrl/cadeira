@@ -22,7 +22,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
   const nav: [string, string, string, boolean][] = [
     ['hoje', 'Hoje', 'today', true], ['agenda', 'Agenda', 'agenda', true], ['novo', 'Novo horário', 'plus', true],
     ['lembretes', 'Lembretes', 'bell', true], ['caixa', 'Caixa', 'money', can(ctx, 'cash.view')], ['clientes', 'Clientes', 'users', can(ctx, 'customers.view')],
-    ['financeiro', 'Financeiro', 'chart', can(ctx, 'reports.view')], ['comissoes', 'Minhas comissões', 'chart', !can(ctx, 'reports.view')],
+    ['financeiro', 'Financeiro', 'chart', can(ctx, 'reports.view')], ['comissoes', 'Minhas comissões', 'chart', ctx.role === 'barber'],
     ['servicos', 'Serviços', 'scissors', can(ctx, 'catalog.manage')], ['equipe', 'Equipe', 'team', can(ctx, 'team.manage')],
     ['horarios', 'Horários e bloqueios', 'clock', can(ctx, 'catalog.manage')], ['pagina', 'Página pública', 'page', can(ctx, 'page.manage')],
     ['assinatura', 'Assinatura', 'card', can(ctx, 'billing.manage')],
@@ -63,7 +63,7 @@ export function layout(ctx: Ctx, active: string, title: string, content: Safe, f
 
 export function menuPage(ctx: Ctx, f: Flash = {}) {
   const base = `/app/s/${ctx.shop.slug}`;
-  const items: [string, string, string, boolean][] = [['lembretes', 'Lembretes de amanhã', 'bell', true], ['clientes', 'Clientes', 'users', can(ctx, 'customers.view')], ['financeiro', 'Financeiro e comissões', 'chart', can(ctx, 'reports.view')], ['comissoes', 'Minhas comissões', 'chart', !can(ctx, 'reports.view')], ['caixa', 'Caixa', 'money', can(ctx, 'cash.view')], ['comecar', 'Primeiros passos', 'check', can(ctx, 'page.manage')], ['servicos', 'Serviços e preços', 'scissors', can(ctx, 'catalog.manage')], ['equipe', 'Equipe e escalas', 'team', can(ctx, 'team.manage')], ['horarios', 'Horários e bloqueios', 'clock', can(ctx, 'catalog.manage')], ['pagina', 'Página pública', 'page', can(ctx, 'page.manage')], ['assinatura', 'Assinatura', 'card', can(ctx, 'billing.manage')]];
+  const items: [string, string, string, boolean][] = [['lembretes', 'Lembretes de amanhã', 'bell', true], ['clientes', 'Clientes', 'users', can(ctx, 'customers.view')], ['financeiro', 'Financeiro e comissões', 'chart', can(ctx, 'reports.view')], ['comissoes', 'Minhas comissões', 'chart', ctx.role === 'barber'], ['caixa', 'Caixa', 'money', can(ctx, 'cash.view')], ['comecar', 'Primeiros passos', 'check', can(ctx, 'page.manage')], ['servicos', 'Serviços e preços', 'scissors', can(ctx, 'catalog.manage')], ['equipe', 'Equipe e escalas', 'team', can(ctx, 'team.manage')], ['horarios', 'Horários e bloqueios', 'clock', can(ctx, 'catalog.manage')], ['pagina', 'Página pública', 'page', can(ctx, 'page.manage')], ['assinatura', 'Assinatura', 'card', can(ctx, 'billing.manage')]];
   return layout(ctx, 'menu', 'Mais', h`<div class="menu-list">
     ${items.filter((i) => i[3]).map(([k, l, i]) => h`<a href="${base}/${k}">${ICON[i]}<span>${l}</span>${ICON.right}</a>`)}
     <a href="/b/${ctx.shop.slug}" target="_blank" rel="noopener">${ICON.ext}<span>Ver página pública</span>${ICON.right}</a>
@@ -265,9 +265,9 @@ function depositCard(ctx: Ctx, b: any) {
   if (!paid.length && !open) return '';
   return h`<section class="block"><h2>Sinal</h2>
     ${paid.length ? h`<ul class="rows">${paid.map((d: any) => h`<li class="row"><span class="who"><b>${brl(d.amount_cents)}</b><small>${METHODS[d.method]} · ${shortDay(toLocal(new Date(d.paid_at), ctx.shop.timezone).date)}</small></span>
-      ${can(ctx, 'sales.void') && !b.paidSale ? h`<details class="mini-void"><summary>Devolver</summary><form method="post" action="${base}/caixa/sinal/${d.id}/devolver"><input type="hidden" name="bookingId" value="${b.id}"><input class="input sm" name="reason" placeholder="Motivo" maxlength="140" aria-label="Motivo da devolução"><button class="btn sm danger">Confirmar devolução</button></form></details>` : ''}</li>`)}</ul>
-      <p class="hint">Falta receber na comanda: <b>${brl(Math.max(0, b.price_cents - sum))}</b>.</p>` : h`<p class="hint">O cliente pagou uma parte antes? Registre aqui. O valor entra no caixa de hoje e é descontado quando a comanda for fechada.</p>`}
-    ${open && sum < b.price_cents ? h`<form method="post" action="${base}/caixa/sinal" class="deposit-form"><input type="hidden" name="bookingId" value="${b.id}"><input type="hidden" name="requestKey" value="${randomUUID()}">
+      ${can(ctx, 'sales.void') && !b.paidSale ? h`<details class="mini-void"><summary>Devolver</summary><form method="post" action="${base}/caixa/sinal/${d.id}/devolver"><input type="hidden" name="bookingId" value="${b.id}"><input class="input sm" name="amount" inputmode="decimal" placeholder="Valor (vazio = tudo)" aria-label="Quanto devolver (vazio devolve tudo)" data-money><input class="input sm" name="reason" placeholder="Motivo" maxlength="140" aria-label="Motivo da devolução"><button class="btn sm danger">Confirmar devolução</button></form></details>` : ''}</li>`)}</ul>
+      ${b.paidSale ? h`<p class="hint">Já descontado na comanda, que está paga.</p>` : h`<p class="hint">Falta receber na comanda: <b>${brl(Math.max(0, b.price_cents - sum))}</b>.</p>`}` : h`<p class="hint">O cliente pagou uma parte antes? Registre aqui. O valor entra no caixa de hoje e é descontado quando a comanda for fechada.</p>`}
+    ${open && sum < b.price_cents ? h`<form method="post" action="${base}/caixa/sinal" class="deposit-form"><input type="hidden" name="bookingId" value="${b.id}"><input type="hidden" name="requestKey" value="${randomUUID()}"><input type="hidden" name="day" value="${toLocal(clock.now(), ctx.shop.timezone).date}">
       <div class="field"><label for="dv">Valor do sinal</label><div class="affix pre"><span>R$</span><input class="input" id="dv" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
       <div class="field"><label for="dm">Como pagou</label><select class="input" id="dm" name="method" required>${Object.entries(METHODS).map(([k, l]) => h`<option value="${k}">${l}</option>`)}</select></div>
       <button class="btn wide">Registrar sinal</button></form>` : ''}

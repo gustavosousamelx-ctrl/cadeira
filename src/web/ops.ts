@@ -27,7 +27,7 @@ export function checkoutPage(ctx: Ctx, d: { booking: any; services: any[]; pros:
   return layout(ctx, 'caixa', b ? 'Fechar comanda' : 'Venda avulsa', h`
     ${b?.paid_at ? h`<div class="flash ok">A comanda deste atendimento já foi fechada. ${can(ctx, 'cash.view') ? h`<a href="${base}/caixa?date=${t(ctx, b.paid_at).date}">Ver no caixa</a>` : ''}</div>` : ''}
     ${d.closed ? h`<p class="flash" role="status">O caixa de hoje está fechado.</p>` : ''}
-    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">
+    <form method="post" action="${base}/caixa/comanda" class="co" data-fixed="${fixed}" data-deposit="${deposit}">${b ? h`<input type="hidden" name="expectedDeposit" value="${deposit}">` : ''}
       <input type="hidden" name="bookingId" value="${b?.id ?? ''}">
       ${b ? '' : h`<input type="hidden" name="requestKey" value="${randomUUID()}">`}
       <div class="co-main">
@@ -103,7 +103,7 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
       </dl>
       ${d.moves.length ? h`<ul class="rows">${d.moves.map((m: any) => h`<li class="row ${m.status === 'void' ? 'void' : ''}"><span class="t">${t(ctx, m.created_at).time}</span><span class="who"><b>${MOVES[m.kind].label}</b><small>${m.note || ''}${m.status === 'void' ? ' · desfeito' : ''}</small></span><b>${MOVES[m.kind].sign < 0 ? '− ' : '+ '}${brl(m.amount_cents)}</b>
         ${m.status === 'ok' && !d.closing && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento/${m.id}/desfazer"><button class="btn sm ghost" aria-label="Desfazer ${MOVES[m.kind].label}">Desfazer</button></form>` : ''}</li>`)}</ul>` : ''}
-      ${!d.closing && day === today && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento" class="grid3 move-form"><input type="hidden" name="requestKey" value="${randomUUID()}">
+      ${!d.closing && day === today && can(ctx, 'cash.manage') ? h`<form method="post" action="${base}/caixa/movimento" class="grid3 move-form"><input type="hidden" name="requestKey" value="${randomUUID()}"><input type="hidden" name="day" value="${day}">
         <div class="field"><label for="mk">Lançar na gaveta</label><select class="input" id="mk" name="kind" required>${Object.entries(MOVES).map(([k, m]) => h`<option value="${k}">${m.label}</option>`)}</select></div>
         <div class="field"><label for="ma">Valor</label><div class="affix pre"><span>R$</span><input class="input" id="ma" name="amount" inputmode="decimal" placeholder="0,00" required data-money></div></div>
         <div class="field"><label for="mn">Observação</label><input class="input" id="mn" name="note" maxlength="120" placeholder="Ex.: água, material de limpeza"></div>
@@ -114,7 +114,7 @@ export function cashPage(ctx: Ctx, day: string, d: any, f: F) {
       ${d.closing ? h`<div class="closed-ok"><p><b>Caixa fechado</b> às ${t(ctx, d.closing.closed_at).time}.</p>
           <dl class="kv flat"><dt>Dinheiro esperado</dt><dd>${brl(d.closing.expected_cash_cents)}</dd><dt>Dinheiro contado</dt><dd>${brl(d.closing.counted_cash_cents)}</dd>
           <dt>Diferença</dt><dd class="${diff === 0 ? 'ok-t' : 'warn-t'}"><b>${diff === 0 ? 'Bateu certinho' : (diff > 0 ? 'Sobrou ' : 'Faltou ') + brl(Math.abs(diff))}</b></dd>${d.closing.note ? h`<dt>Observação</dt><dd>${d.closing.note}</dd>` : ''}</dl></div>`
-        : can(ctx, 'cash.manage') && day <= today ? h`<form method="post" action="${base}/caixa/fechar" class="grid3">
+        : can(ctx, 'cash.manage') && day <= today ? h`<form method="post" action="${base}/caixa/fechar" class="grid3"><input type="hidden" name="expected" value="${d.drawer.expectedCash}">
           <input type="hidden" name="day" value="${day}">
           <div class="field"><span class="label">Dinheiro esperado na gaveta</span><b class="big-num">${brl(d.drawer.expectedCash)}</b></div>
           <div class="field"><label for="cc">Dinheiro contado</label><div class="affix pre"><span>R$</span><input class="input" id="cc" name="counted" inputmode="decimal" required placeholder="0,00"></div></div>
@@ -165,6 +165,18 @@ export function reportPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
     </div>`, f);
 }
 
+/** Comissões da equipe para quem não tem o financeiro completo (plano Intermediário). */
+export function teamCommissionsPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
+  const base = `/app/s/${ctx.shop.slug}`, w = words(ctx.shop.niche);
+  return layout(ctx, 'financeiro', 'Comissões', h`
+    <div class="agbar"><div class="segnav"><a href="?mes=${shiftMonth(r.month, -1)}" aria-label="Mês anterior">${ICON.left}</a><a href="?mes=${toLocal(clock.now(), ctx.shop.timezone).date.slice(0, 7)}">Este mês</a><a href="?mes=${shiftMonth(r.month, 1)}" aria-label="Próximo mês">${ICON.right}</a></div><span class="muted">${r.month.slice(5)}/${r.month.slice(0, 4)}</span></div>
+    <section class="block"><h2>Comissões por profissional</h2>
+      ${!commissionsOn ? h`<div class="upsell"><p>O cálculo automático de comissões faz parte do plano Intermediário.</p></div>`
+        : r.byPro.length ? h`${commissionExplainer(r.byPro[0], base, w)}<table class="mini comm"><thead><tr><th>Profissional</th><th class="r">Atendeu em serviços</th><th class="r">Para ele</th><th class="r">Para ${w.a}</th></tr></thead><tbody>${r.byPro.map((p: any) => h`<tr><td><b>${p.name}</b><small class="muted">${effPct(p)}% · ${p.count} ${p.count === 1 ? 'comanda' : 'comandas'}</small></td><td class="r">${brl(p.services)}</td><td class="r"><b>${brl(p.commission)}</b></td><td class="r muted">${brl(p.services - p.commission)}</td></tr>`)}</tbody></table>`
+        : h`<p class="empty">Sem comandas no mês. A comissão aparece aqui quando um atendimento é cobrado no caixa.</p>`}
+    </section>
+    ${can(ctx, 'billing.manage') ? h`<div class="upsell"><p>Faturamento por dia, formas de pagamento e mais vendidos fazem parte do plano Completo.</p><a class="btn sm" href="${base}/assinatura">Ver planos</a></div>` : ''}`, f);
+}
 export function myCommissionsPage(ctx: Ctx, r: any, commissionsOn: boolean, f: F) {
   const me = r.byPro[0] ?? { services: 0, products: 0, commission: 0, count: 0, pct: 0 };
   return layout(ctx, 'comissoes', 'Minhas comissões', h`

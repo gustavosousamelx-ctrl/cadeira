@@ -116,7 +116,8 @@ export async function createSale(db: Db, ctx: Ctx, f: Record<string, any>) {
     const total = subtotal - discount;
     // sinal pago antes: já entrou no caixa do dia em que foi recebido; aqui só falta o restante
     const deposit = booking ? await depositOf(q, booking.id) : 0;
-    if (deposit > total) throw invalid(`O sinal já pago (${fmt(deposit)}) é maior que o total da comanda (${fmt(total)}). Diminua o desconto ou devolva o sinal.`);
+    if (f.expectedDeposit !== undefined && String(f.expectedDeposit) !== '' && Number(f.expectedDeposit) !== deposit) throw invalid(`O sinal deste horário mudou enquanto a comanda estava aberta (agora: ${fmt(deposit)}). Confira o valor e receba de novo.`);
+    if (deposit > total) throw invalid(`O sinal já pago (${fmt(deposit)}) é maior que o total da comanda (${fmt(total)}). Na página do horário, devolva ${fmt(deposit - total)} do sinal e feche a comanda de novo.`);
     const due = total - deposit;
     // pagamento: o 1º método leva o restante quando o valor fica em branco (pagamento dividido)
     if (Boolean(pays[1].method) !== Boolean(pays[1].raw)) throw invalid('Informe a segunda forma de pagamento e o valor da parte.');
@@ -190,6 +191,7 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(now, ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
+    if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Registre o sinal de novo.');
     const again = key ? await q.one('select id from booking_deposits where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
     if (again) return again.id as string;
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado. Registre o sinal amanhã.');
@@ -211,11 +213,11 @@ export async function addDeposit(db: Db, ctx: Ctx, bookingId: string, f: Record<
  * Caixa daquele dia já fechado: o sinal continua lá e a devolução sai no caixa de hoje, pela mesma forma
  * de pagamento (Pix devolvido não mexe na gaveta; dinheiro devolvido sai da gaveta).
  */
-export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string) {
+export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string, partial?: unknown) {
   must(ctx, 'sales.void');
   if (!UUID.test(id)) throw notFound();
   await db.tenant(ctx.shop.id, async (q) => {
-    const d = await q.one('select id, booking_id, status, paid_at, amount_cents from booking_deposits where id = $1 for update', [id]);
+    const d = await q.one('select id, booking_id, status, paid_at, amount_cents, method from booking_deposits where id = $1 for update', [id]);
     if (!d) throw notFound('Sinal não encontrado.');
     if (d.status !== 'paid') throw invalid('Este sinal já foi devolvido.');
     const now = clock.now();
@@ -226,8 +228,19 @@ export async function voidDeposit(db: Db, ctx: Ctx, id: string, reason: string) 
     // trava o horário como a comanda faz: devolver o sinal e fechar a comanda ao mesmo tempo não podem passar os dois
     const b = await q.one('select status from bookings where id = $1 for update', [d.booking_id]);
     if (await q.one(`select 1 from sales where booking_id = $1 and status = 'paid'`, [d.booking_id])) throw invalid('A comanda deste horário já foi fechada com o sinal. Estorne a comanda antes.');
-    await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4 where id = $1`, [id, (reason || 'Devolvido').slice(0, 140), late ? 'refunded' : 'void', late ? now : null]);
-    await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `Sinal de ${fmt(d.amount_cents)} devolvido`]);
+    const part = partial === undefined || String(partial).trim() === '' ? d.amount_cents : money(partial);
+    if (part <= 0 || part > d.amount_cents) throw invalid(`Informe quanto devolver (até ${fmt(d.amount_cents)}).`);
+    const why = (reason || 'Devolvido').slice(0, 140);
+    if (part === d.amount_cents) {
+      await q.exec(`update booking_deposits set status = $3, void_reason = $2, refunded_at = $4 where id = $1`, [id, why, late ? 'refunded' : 'void', late ? now : null]);
+    } else {
+      // devolução de parte: o sinal se divide em duas linhas com o mesmo dia e forma; a parte devolvida
+      // segue a mesma regra da devolução inteira, então o total do dia em que o sinal entrou não muda
+      await q.exec('update booking_deposits set amount_cents = amount_cents - $2 where id = $1', [id, part]);
+      await q.exec(`insert into booking_deposits (shop_id, booking_id, method, amount_cents, paid_at, status, void_reason, refunded_at, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [ctx.shop.id, d.booking_id, d.method, part, d.paid_at, late ? 'refunded' : 'void', why, late ? now : null, ctx.user.id]);
+    }
+    await q.exec(`insert into booking_events (shop_id, booking_id, from_status, to_status, actor, actor_user_id, note) values ($1,$2,$3,$3,'staff',$4,$5)`, [ctx.shop.id, d.booking_id, b!.status, ctx.user.id, `${part === d.amount_cents ? 'Sinal' : 'Parte do sinal:'} ${fmt(part)} devolvido`]);
     await q.exec(`insert into audit_log (shop_id, user_id, action, entity, entity_id, meta) values ($1,$2,'deposit.voided','booking',$3,$4)`, [ctx.shop.id, ctx.user.id, d.booking_id, JSON.stringify({ deposit_id: id, reason: (reason || '').slice(0, 140) })]);
   });
 }
@@ -258,6 +271,7 @@ export async function addCashMove(db: Db, ctx: Ctx, f: Record<string, any>) {
   return db.tenant(ctx.shop.id, async (q) => {
     const day = toLocal(clock.now(), ctx.shop.timezone).date;
     await lockCashDay(q, ctx.shop.id, day);
+    if (f.day && String(f.day) !== day) throw invalid('O dia virou enquanto a tela estava aberta. Confira se o lançamento é de hoje e lance de novo.');
     const again = key ? await q.one('select id from cash_moves where created_by = $1 and request_key = $2', [ctx.user.id, key]) : null;
     if (again) return again.id as string;
     if (await dayClosed(q, day)) throw invalid('O caixa de hoje já foi fechado.');
@@ -338,7 +352,7 @@ export async function cashDay(db: Db, ctx: Ctx, day: string) {
   });
 }
 
-export async function closeCash(db: Db, ctx: Ctx, day: string, counted: string, note: string) {
+export async function closeCash(db: Db, ctx: Ctx, day: string, counted: string, note: string, shownExpected?: string) {
   must(ctx, 'cash.manage');
   if (!isDate(day)) throw invalid('Data inválida.');
   if (day > toLocal(clock.now(), ctx.shop.timezone).date) throw invalid('Não dá para fechar o caixa de um dia que ainda não chegou.');
@@ -348,6 +362,8 @@ export async function closeCash(db: Db, ctx: Ctx, day: string, counted: string, 
     await db.tenant(ctx.shop.id, async (q) => {
       await lockCashDay(q, ctx.shop.id, day);
       const d = await drawer(q, day, start, end);
+      // a gaveta mudou depois que a tela foi aberta (sangria, venda, sinal): contar de novo
+      if (shownExpected !== undefined && shownExpected !== '' && Number(shownExpected) !== d.expectedCash) throw invalid(`Entrou ou saiu dinheiro da gaveta enquanto você contava. Agora devem ter ${fmt(d.expectedCash)}. Confira e conte de novo.`);
       await q.exec(`insert into cash_closings (shop_id, day, total_cents, expected_cash_cents, counted_cash_cents, note, closed_by, opening_cents, moves_in_cents, moves_out_cents)
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [ctx.shop.id, day, d.total, d.expectedCash, cnt, String(note || '').slice(0, 200), ctx.user.id, d.opening, d.reinforce, d.expenses + d.withdrawals]);
